@@ -1,7 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +15,7 @@ class RestDayTest {
 
     /** A run worth exactly [xp] XP (1 minute plus 60 XP a km). */
     private fun runWorth(d: String, xp: Int) = RunSummary(
-        startedAtMillis = at(d), durationSeconds = 60, avgBpm = 120, maxBpm = 140, minBpm = 100,
+        startedAtMillis = at(d), durationSeconds = 60,
         distanceMeters = (xp - 1) * 1000f / 60f, activityType = ActivityType.RUN
     )
 

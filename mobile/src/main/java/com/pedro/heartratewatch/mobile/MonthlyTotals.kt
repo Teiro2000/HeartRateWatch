@@ -1,7 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -63,12 +61,10 @@ fun thisMonthDistanceMeters(runs: List<RunSummary>): Double {
         .sumOf { it.distanceMeters.toDouble() }
 }
 
-/** Consecutive calendar days with at least one workout, counting backward from the most recent
- * workout day. A streak is still alive if that day is today or yesterday (today isn't over yet, so
- * no workout so far doesn't break it); once a whole day has passed without one it's back to 0. */
-fun currentStreakDays(runs: List<RunSummary>): Int = streakDays(runs.map { it.startedAtMillis })
-
-/** The same streak from bare start times, so cardio sessions and gym workouts can be counted together. */
+/** Consecutive calendar days with at least one session, counting backward from the most recent
+ * such day, from bare start times, so cardio sessions and gym workouts can be counted together. A
+ * streak is still alive if that day is today or yesterday (today isn't over yet, so no session so
+ * far doesn't break it); once a whole day has passed without one it's back to 0. */
 fun streakDays(
     startedAtMillis: List<Long>,
     zone: ZoneId = ZoneId.systemDefault(),

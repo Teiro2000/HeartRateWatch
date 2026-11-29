@@ -1,9 +1,6 @@
 package com.pedro.heartratewatch.mobile
 
 import android.content.Context
-import com.pedro.heartratewatch.shared.DecodedRoute
-import com.pedro.heartratewatch.shared.RouteCodec
-import com.pedro.heartratewatch.shared.RoutePoint
 import java.io.File
 
 /**

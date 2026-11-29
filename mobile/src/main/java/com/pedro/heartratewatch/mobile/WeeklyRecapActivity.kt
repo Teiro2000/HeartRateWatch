@@ -28,10 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.DistanceUnit
-import com.pedro.heartratewatch.shared.TrainingSettings
-import com.pedro.heartratewatch.shared.formatDistance
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -65,7 +61,6 @@ private fun WeeklyRecapScreen() {
     val weekStart = thisMonday.minusWeeks(weeksBack.toLong())
     val week = remember(runs, workouts, records, weekStart) { WeeklyRecap.summarize(runs, workouts, records, weekStart) }
     val previous = remember(runs, workouts, records, weekStart) { WeeklyRecap.summarize(runs, workouts, records, weekStart.minusWeeks(1)) }
-    val trend = remember(runs, weekStart) { WeeklyRecap.heartRateTrend(runs, weekStart) }
     val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
     Scaffold { innerPadding ->
@@ -137,29 +132,6 @@ private fun WeeklyRecapScreen() {
                         " ${weightUnit.symbol}"
                     )
                 )
-            }
-
-            RecapCard("Heart rate") {
-                if (week.avgBpm == null) {
-                    Text("No heart rate readings this week.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    RecapLine("Average", "${week.avgBpm} bpm", previous.avgBpm?.let { deltaInt(week.avgBpm, it, " bpm") })
-                }
-                val points = trend.filter { it.second != null }
-                if (points.size >= 2) {
-                    val zone = remember { java.time.ZoneId.systemDefault() }
-                    LineChart(
-                        xMillis = points.map { it.first.atStartOfDay(zone).toInstant().toEpochMilli() },
-                        series = listOf(LineSeries(MaterialTheme.colorScheme.primary, points.map { it.second!!.toDouble() }, points.map { false })),
-                        selected = null,
-                        onSelect = {},
-                        xLabel = { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().format(DateTimeFormatter.ofPattern("MMM d")) },
-                        yLabel = { "${it.roundToInt()}" }
-                    )
-                    Text("Average heart rate per week, last 8 weeks.", style = MaterialTheme.typography.labelSmall)
-                } else {
-                    Text("Do a few weeks of sessions with the watch to see a trend.", style = MaterialTheme.typography.bodySmall)
-                }
             }
 
             RecapCard("Personal bests") {

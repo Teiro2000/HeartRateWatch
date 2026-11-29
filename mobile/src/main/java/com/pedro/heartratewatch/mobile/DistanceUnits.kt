@@ -1,12 +1,8 @@
-package com.pedro.heartratewatch.shared
+package com.pedro.heartratewatch.mobile
 
 import kotlin.math.roundToInt
 
-/**
- * Units for displaying or entering a distance value. Lives in :shared (rather than just the phone
- * app) because it's now part of [TrainingSettings] and synced to the watch, so the tile/watch
- * screen format pace and distance the same way the phone does.
- */
+/** Units for displaying or entering a distance value. */
 enum class DistanceUnit(val symbol: String, val metersPerUnit: Double) {
     KILOMETERS("km", 1000.0),
     MILES("mi", 1609.344),

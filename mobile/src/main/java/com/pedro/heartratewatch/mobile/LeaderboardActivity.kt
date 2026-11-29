@@ -26,10 +26,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
-import com.pedro.heartratewatch.shared.TrainingSettings
-import com.pedro.heartratewatch.shared.formatDistance
 import java.text.DateFormat
 import java.util.Date
 
@@ -44,9 +40,10 @@ private val LEADERBOARD_DISTANCES = listOf(
 private const val ENTRIES_PER_DISTANCE = 5
 
 /**
- * Best time at each standard distance, from the real split ExerciseSessionService records
- * (bestSplitSeconds, a sliding window over the whole run's distance samples). A run without a
- * real split for a distance (it never covered that far, or has no distance samples) isn't listed.
+ * Best time at each standard distance, from the real split recorded while tracking
+ * (PhoneSessionTracker.bestSplitSeconds, a sliding window over the whole run's distance samples).
+ * A run without a real split for a distance (it never covered that far, or has no distance samples)
+ * isn't listed.
  */
 class LeaderboardActivity : ComponentActivity() {
 

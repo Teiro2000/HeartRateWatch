@@ -1,8 +1,6 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-
-/** What an activity is called on the phone (pickers, history, charts). UI text, so it lives here rather than in :shared. */
+/** What an activity is called on screen (pickers, history, charts). */
 fun ActivityType.displayName(): String = when (this) {
     ActivityType.RUN -> "Running"
     ActivityType.WALK -> "Walking"

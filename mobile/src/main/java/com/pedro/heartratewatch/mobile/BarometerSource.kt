@@ -1,4 +1,4 @@
-package com.pedro.heartratewatch.shared
+package com.pedro.heartratewatch.mobile
 
 import android.content.Context
 import android.hardware.Sensor

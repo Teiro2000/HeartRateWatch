@@ -1,7 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -19,8 +17,6 @@ data class WeekSummary(
     val sets: Int,
     val liftedLb: Double,
     val xp: Int,
-    /** Average heart rate over the week's cardio sessions that had one, weighted by how long each lasted. */
-    val avgBpm: Int?,
     val records: List<RecordEvent>
 ) {
     val end: LocalDate get() = start.plusDays(6)
@@ -47,11 +43,6 @@ object WeeklyRecap {
         val days = (weekRuns.map { it.startedAtMillis } + weekWorkouts.map { it.startedAtMillis })
             .map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.distinct().size
 
-        val withHeartRate = weekRuns.filter { it.avgBpm > 0 && it.durationSeconds > 0 }
-        val avgBpm = if (withHeartRate.isEmpty()) null else {
-            (withHeartRate.sumOf { it.avgBpm.toLong() * it.durationSeconds } / withHeartRate.sumOf { it.durationSeconds.toLong() }).toInt()
-        }
-
         val sets = weekWorkouts.flatMap { it.exercises }.flatMap { it.sets }.filter { (it.reps ?: 0) > 0 }
         return WeekSummary(
             start = weekStart,
@@ -66,20 +57,7 @@ object WeeklyRecap {
             sets = sets.size,
             liftedLb = sets.sumOf { s -> val w = s.weight ?: 0.0; if (w > 0) w * (s.reps ?: 0) else 0.0 },
             xp = weekRuns.sumOf { Progression.cardioXp(it) } + weekWorkouts.sumOf { Progression.workoutXp(it) },
-            avgBpm = avgBpm,
             records = records.filter { inWeek(it.timeMillis) }
         )
     }
-
-    /** The average heart rate of each of the [weeks] weeks ending with the one starting [lastWeekStart] (null where there were no readings), oldest first. */
-    fun heartRateTrend(
-        runs: List<RunSummary>,
-        lastWeekStart: LocalDate,
-        weeks: Int = 8,
-        zone: ZoneId = ZoneId.systemDefault()
-    ): List<Pair<LocalDate, Int?>> =
-        (weeks - 1 downTo 0).map { back ->
-            val start = lastWeekStart.minusWeeks(back.toLong())
-            start to summarize(runs, emptyList(), emptyList(), start, zone).avgBpm
-        }
 }

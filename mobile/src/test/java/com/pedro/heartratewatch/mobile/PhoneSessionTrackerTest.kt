@@ -1,6 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -25,7 +24,6 @@ class PhoneSessionTrackerTest {
         assertNull(tracker.bestSplitSeconds(5_000f))
         val summary = tracker.summary(START + 400_000L)
         assertEquals(1200f, summary.distanceMeters, 0.5f)
-        assertEquals(0, summary.avgBpm)
         assertEquals(0, summary.stoppedSeconds)
     }
 

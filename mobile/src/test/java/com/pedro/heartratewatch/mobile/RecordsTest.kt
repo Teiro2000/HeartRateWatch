@@ -1,10 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.DistanceUnit
-import com.pedro.heartratewatch.shared.RouteCodec
-import com.pedro.heartratewatch.shared.RoutePoint
-import com.pedro.heartratewatch.shared.RunSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +9,7 @@ class RecordsTest {
     private fun run(
         start: Long, km: Float, best1: Int? = null, best5: Int? = null, type: ActivityType = ActivityType.RUN
     ) = RunSummary(
-        startedAtMillis = start, durationSeconds = 1800, avgBpm = 150, maxBpm = 170, minBpm = 120,
+        startedAtMillis = start, durationSeconds = 1800,
         distanceMeters = km * 1000f, best1kmSeconds = best1, best5kmSeconds = best5, activityType = type
     )
 

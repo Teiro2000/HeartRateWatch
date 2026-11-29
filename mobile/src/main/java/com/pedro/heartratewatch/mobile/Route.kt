@@ -1,4 +1,4 @@
-package com.pedro.heartratewatch.shared
+package com.pedro.heartratewatch.mobile
 
 import java.nio.ByteBuffer
 
@@ -26,8 +26,7 @@ data class RoutePoint(
 data class DecodedRoute(val points: List<RoutePoint>, val barometric: Boolean)
 
 /**
- * A session's GPS route, as a compact byte array for sending from the watch to the phone and for saving on the
- * phone. Formats, newest first:
+ * A session's GPS route, as a compact byte array for saving. Formats, newest first:
  *  - current: -3, the number of points, a flags number (1 = altitudes are from a barometer), then latitude, longitude,
  *    time and altitude of each point;
  *  - before altitude: -2, the number of points, then latitude, longitude and time of each;
@@ -78,7 +77,7 @@ object RouteCodec {
 
     /**
      * At most [max] points, picked evenly along the route and always keeping the first and the last,
-     * so a long session's route stays small to send and quick to draw without changing its shape much.
+     * so a long session's route stays small to save and quick to draw without changing its shape much.
      */
     fun downsample(points: List<RoutePoint>, max: Int = 400): List<RoutePoint> {
         if (points.size <= max || max < 2) return points

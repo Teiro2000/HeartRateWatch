@@ -1,16 +1,13 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
 import kotlin.math.roundToInt
 
 /**
- * The numbers for a session tracked by the phone's own GPS (no watch, so no heart rate): cumulative
- * distance in, rolling pace / best splits / time stopped / a [RunSummary] out. Pure Kotlin so it can be
- * unit tested; [PhoneTrackingService] feeds it GPS distance and plays the alerts. It follows the same
- * rules as the watch's ExerciseSessionService: pace comes from a 30 second rolling window (null until
- * there is enough distance and time, and ignored when physically implausible), and on an outdoor bike
- * the window runs on a clock that only counts moving time, so a red light cannot drag the speed down.
+ * The numbers for a tracked session: cumulative distance in, rolling pace / best splits / time stopped /
+ * a [RunSummary] out. Pure Kotlin so it can be unit tested; [PhoneTrackingService] feeds it GPS distance
+ * and plays the alerts. Pace comes from a 30 second rolling window (null until there is enough distance
+ * and time, and ignored when physically implausible), and on an outdoor bike the window runs on a clock
+ * that only counts moving time, so a red light cannot drag the speed down.
  */
 class PhoneSessionTracker(val type: ActivityType, val startedAtMillis: Long) {
 
@@ -35,7 +32,7 @@ class PhoneSessionTracker(val type: ActivityType, val startedAtMillis: Long) {
     fun onDistance(nowMillis: Long, meters: Float): Int? {
         distanceMeters = meters
 
-        // Skip a physically impossible jump for the splits, like the watch does (see ExerciseSessionService).
+        // Skip a physically impossible jump for the splits.
         val last = all.lastOrNull()
         val implied = last?.let { (prevMillis, prevMeters) ->
             val dMeters = meters - prevMeters
@@ -89,16 +86,13 @@ class PhoneSessionTracker(val type: ActivityType, val startedAtMillis: Long) {
         return if (best == Long.MAX_VALUE) null else (best / 1000).toInt()
     }
 
-    /** The finished session as a history entry. There is no heart rate from the phone, so those fields are 0. */
+    /** The finished session as a history entry. */
     fun summary(endMillis: Long): RunSummary {
         val durationSeconds = ((endMillis - startedAtMillis) / 1000).toInt()
         val stoppedSeconds = if (trackStops) (stoppedMillis / 1000).toInt() else 0
         return RunSummary(
             startedAtMillis = startedAtMillis,
             durationSeconds = durationSeconds,
-            avgBpm = 0,
-            maxBpm = 0,
-            minBpm = 0,
             distanceMeters = distanceMeters,
             avgPaceSecPerKm = if (distanceMeters > 0f) {
                 ((durationSeconds - stoppedSeconds) * 1000.0 / distanceMeters).roundToInt()

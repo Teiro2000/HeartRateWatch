@@ -11,11 +11,11 @@
     <path
         android:fillColor="#3DFF8F"
         android:pathData="M16,36 H19 A3,3 0 0 1 22,39 V69 A3,3 0 0 1 19,72 H16 A3,3 0 0 1 13,69 V39 A3,3 0 0 1 16,36 Z M24,42 H26 A2,2 0 0 1 28,44 V64 A2,2 0 0 1 26,66 H24 A2,2 0 0 1 22,64 V44 A2,2 0 0 1 24,42 Z M89,36 H92 A3,3 0 0 1 95,39 V69 A3,3 0 0 1 92,72 H89 A3,3 0 0 1 86,69 V39 A3,3 0 0 1 89,36 Z M82,42 H84 A2,2 0 0 1 86,44 V64 A2,2 0 0 1 84,66 H82 A2,2 0 0 1 80,64 V44 A2,2 0 0 1 82,42 Z" />
-    <!-- The bar is a heartbeat trace -->
+    <!-- The bar -->
     <path
         android:strokeColor="#3DFF8F"
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M28,54 L40,54 L46,38 L55,72 L62,44 L67,54 L80,54" />
+        android:pathData="M28,54 L80,54" />
 </vector>

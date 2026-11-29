@@ -1,4 +1,4 @@
-package com.pedro.heartratewatch.shared
+package com.pedro.heartratewatch.mobile
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -13,10 +13,8 @@ import com.google.android.gms.location.Priority
 import kotlin.math.max
 
 /**
- * Cumulative GPS distance for a run, computed here rather than by Health Services (whose pipeline
- * stalls with the screen off on this watch -- see HeartRateSensorSource). A location-typed
- * foreground service (see the manifest) is what lets the fused provider keep delivering fixes with
- * the screen off.
+ * Cumulative GPS distance for a session. A location-typed foreground service (see the manifest) is
+ * what lets the fused provider keep delivering fixes with the screen off.
  *
  * Raw GPS jitters even when standing still, so naively summing fix-to-fix distance would
  * accumulate fake distance. Instead each fix is measured against the last *counted* fix (the
@@ -78,7 +76,7 @@ class LocationDistanceTracker(
         if (seconds <= 0.0) return
         val delta = from.distanceTo(fix)
 
-        // Faster than any human can run (same ceiling as MIN_PLAUSIBLE_PACE_SEC_PER_KM): a bad fix,
+        // Faster than this activity can go (see maxSpeedMetersPerSecond): a bad fix,
         // not real movement. Dropped without moving the anchor, so the next good fix is measured
         // against the last trusted position over the real elapsed time.
         if (delta / seconds > maxSpeedMetersPerSecond) {

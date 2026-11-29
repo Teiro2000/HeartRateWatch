@@ -1,7 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,7 +13,7 @@ class LevelDecayTest {
 
     /** An 8 km run in an hour: 480 + 60 = 540 XP, enough to keep the streak but short of the 600 that banks a rest day. */
     private fun bigRun(d: String) = RunSummary(
-        startedAtMillis = at(d), durationSeconds = 3600, avgBpm = 150, maxBpm = 170, minBpm = 120,
+        startedAtMillis = at(d), durationSeconds = 3600,
         distanceMeters = 8_000f, activityType = ActivityType.RUN
     )
 
