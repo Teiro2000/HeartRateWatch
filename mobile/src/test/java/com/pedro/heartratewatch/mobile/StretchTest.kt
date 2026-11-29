@@ -18,7 +18,7 @@ class StretchTest {
         var previous = emptyList<String>()
         repeat(500) {
             val routine = Stretches.pickRoutine(previous, random)
-            assertEquals(StretchArea.entries.toList(), routine.map { it.area })
+            assertEquals(StretchArea.entries.filter { it.general }, routine.map { it.area })
             assertTrue(routine.none { it.id in previous })
             previous = routine.map { it.id }
         }
