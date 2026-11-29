@@ -24,6 +24,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Reopens the app after a restore. In its own process, so it survives ending the app's. -->
+        <activity
+            android:name=".RestartActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":restart"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <!-- The run-tracking screen: opened from Home's "Cardio" tile. -->
         <activity
             android:name=".MainActivity"
