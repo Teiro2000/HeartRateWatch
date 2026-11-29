@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
-import com.pedro.heartratewatch.shared.ActivityType
 import kotlinx.coroutines.launch
 
 /** Pick which cardio exercise "Start Cardio" begins; the Cardio menu shows the current choice. */

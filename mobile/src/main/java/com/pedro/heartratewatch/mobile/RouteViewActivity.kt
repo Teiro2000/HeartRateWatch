@@ -46,11 +46,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
-import com.pedro.heartratewatch.shared.DecodedRoute
-import com.pedro.heartratewatch.shared.DistanceUnit
-import com.pedro.heartratewatch.shared.formatDistance
-import com.pedro.heartratewatch.shared.formatPace
-import com.pedro.heartratewatch.shared.formatSpeed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -149,7 +144,7 @@ private fun RouteViewScreen(startedAtMillis: Long, unit: DistanceUnit, showsSpee
             else ->
                 "The heights in this session came from GPS, which can be off by 10 to 20 meters, so small hills may " +
                     "look flat or bumpy. A barometer would be more accurate: the app uses the barometer " +
-                    "automatically in new sessions when your watch or phone has one."
+                    "automatically in new sessions when your phone has one."
         }
         AlertDialog(
             onDismissRequest = { showInfo = false },

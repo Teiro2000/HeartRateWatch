@@ -13,14 +13,6 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.AlertType
-import com.pedro.heartratewatch.shared.BarometerSource
-import com.pedro.heartratewatch.shared.LocationDistanceTracker
-import com.pedro.heartratewatch.shared.RouteCodec
-import com.pedro.heartratewatch.shared.RoutePoint
-import com.pedro.heartratewatch.shared.TrainingSettings
-import com.pedro.heartratewatch.shared.defaultSettingsFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,12 +22,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Tracks a cardio session with the phone's own GPS, for when the watch isn't being used: pace (or
- * speed on a bike), distance, best splits, time stopped on a bike, and the same pace and distance
- * alerts as the watch, played here through [AlertPlayer]. There is no heart rate, so heart rate
- * alerts don't apply. It uses the same per-activity settings as the watch, and the finished
- * session lands in History like any other. Started manually from the Cardio menu ("Track with
- * phone"); the watch isn't involved at all.
+ * Tracks a cardio session with the phone's GPS: pace (or speed on a bike), distance, best splits,
+ * time stopped on a bike, and the pace and distance alerts, played through [AlertPlayer]. It uses
+ * the settings saved for the activity, and the finished session lands in History. Started from the
+ * Cardio menu ("Start Cardio").
  */
 class PhoneTrackingService : Service() {
 
@@ -54,7 +44,7 @@ class PhoneTrackingService : Service() {
     private var settings: TrainingSettings = TrainingSettings()
     private var settingsJob: Job? = null
 
-    // Pace alert state, mirroring the watch's per-metric AlertChannel.
+    // Pace alert state.
     private var onBreak = false
     private var pushHarderAlerting = false
     private var lastPushHarderMillis = 0L
@@ -103,9 +93,7 @@ class PhoneTrackingService : Service() {
         val start = System.currentTimeMillis()
         val session = PhoneSessionTracker(type, start)
         tracker = session
-        LiveRunState.setPhoneSession(
-            LiveRunState.Snapshot(isActive = true, activityType = type, phoneSession = true)
-        )
+        LiveRunState.set(LiveRunState.Snapshot(isActive = true, activityType = type))
 
         // A stationary bike has no GPS: it is just timed, and its distance is typed in afterwards in History.
         if (!type.usesGps) return
@@ -124,7 +112,7 @@ class PhoneTrackingService : Service() {
         } catch (e: SecurityException) {
             // Location permission missing: nothing to track.
             tracker = null
-            LiveRunState.clearPhoneSession()
+            LiveRunState.clear()
             stopSelf()
         }
     }
@@ -132,13 +120,12 @@ class PhoneTrackingService : Service() {
     private fun onDistance(session: PhoneSessionTracker, meters: Float) {
         val now = System.currentTimeMillis()
         val pace = session.onDistance(now, meters)
-        LiveRunState.setPhoneSession(
+        LiveRunState.set(
             LiveRunState.Snapshot(
                 isActive = true,
                 activityType = session.type,
                 distanceMeters = session.distanceMeters,
-                currentPaceSecPerKm = session.currentPaceSecPerKm,
-                phoneSession = true
+                currentPaceSecPerKm = session.currentPaceSecPerKm
             )
         )
         if (pace != null) handlePace(pace, now - session.startedAtMillis)
@@ -207,7 +194,7 @@ class PhoneTrackingService : Service() {
                 CoroutineScope(Dispatchers.IO).launch { SessionIngest.ingest(applicationContext, summary, route) }
             }
         }
-        LiveRunState.clearPhoneSession()
+        LiveRunState.clear()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -218,14 +205,14 @@ class PhoneTrackingService : Service() {
         scope.cancel()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
-        if (tracker != null) LiveRunState.clearPhoneSession()
+        if (tracker != null) LiveRunState.clear()
         super.onDestroy()
     }
 
     private fun buildNotification(type: ActivityType): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Phone tracking", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, "Cardio tracking", NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
@@ -235,7 +222,7 @@ class PhoneTrackingService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_streak)
-            .setContentTitle("Tracking ${type.displayName().lowercase()} on your phone")
+            .setContentTitle("Tracking ${type.displayName().lowercase()}")
             .setContentText("Tap to open PulseGuard")
             .setContentIntent(open)
             .addAction(0, "Stop", stop)

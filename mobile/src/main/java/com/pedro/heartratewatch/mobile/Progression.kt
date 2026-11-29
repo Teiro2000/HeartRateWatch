@@ -1,8 +1,6 @@
 package com.pedro.heartratewatch.mobile
 
 import androidx.compose.ui.graphics.Color
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.max
@@ -185,7 +183,7 @@ object Progression {
     }
 
     /** The XP earned on each day, cardio and workouts together (what the streak is judged on). */
-    fun dailyXp(
+    private fun dailyXp(
         runs: List<RunSummary>,
         workouts: List<WorkoutLog>,
         zone: ZoneId = ZoneId.systemDefault()

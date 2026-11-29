@@ -31,8 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.pedro.heartratewatch.shared.AlertType
-import com.pedro.heartratewatch.shared.DistanceUnit
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -221,7 +219,7 @@ private fun AppSettingsScreen(
                 onToggle = { soundsOpen = !soundsOpen }
             ) {
                 Text(
-                    "How loud your phone plays the cardio alerts (heart rate, pace and distance). Up to +12 dB boosts them past the normal volume.",
+                    "How loud your phone plays the cardio alerts (pace and distance). Up to +12 dB boosts them past the normal volume.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 AlertVolumeControl(

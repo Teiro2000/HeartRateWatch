@@ -5,14 +5,10 @@ import android.content.SharedPreferences
 import android.media.MediaPlayer
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
-import com.pedro.heartratewatch.shared.AlertType
 import kotlin.math.pow
 
 /**
- * Plays the alert audio on the PHONE when the watch reports a threshold crossing. Because the
- * phone is what's actually connected to your headphones/AirPods, this is what makes "play a
- * break alert in my headset while the app runs on my watch" work -- see the project's
- * requirements.md doc, "Cross-device audio" section, for the reasoning.
+ * Plays the cardio alert audio (pace and distance), through whatever the phone is playing sound on.
  *
  * The sounds are the ones bundled with the app (res/raw), one per alert type; the only thing
  * you can change is how loud they all are (see [volumeDb]).
@@ -68,7 +64,7 @@ class AlertPlayer(private val context: Context) {
     }
 
     /** Stops whatever alert sound is playing and drops any waiting behind it -- called when the
-     * watch says the situation that triggered them has passed. */
+     * situation that triggered them has passed, or the session ends. */
     fun stop() {
         synchronized(lock) {
             queue.clear()
@@ -155,8 +151,6 @@ class AlertPlayer(private val context: Context) {
     }
 
     private fun soundResId(type: AlertType): Int = when (type) {
-        AlertType.HIGH_HR -> R.raw.alert_high_hr
-        AlertType.LOW_HR -> R.raw.alert_low_hr
         AlertType.PACE_TOO_FAST -> R.raw.alert_pace_too_fast
         AlertType.PACE_TOO_SLOW -> R.raw.alert_pace_too_slow
         AlertType.TARGET_REACHED -> R.raw.alert_target_reached
@@ -174,11 +168,9 @@ class AlertPlayer(private val context: Context) {
         private const val MAX_QUEUED = 2
         private const val MAX_QUEUE_AGE_MILLIS = 10_000L
 
-        // A new AlertPlayer is constructed per incoming message (see
-        // WearMessageListenerService), so playback state has to be shared across instances for
-        // stop() and the queue to see what earlier instances started. Everything below is guarded
-        // by `lock` -- messages arrive on a background thread while completion callbacks fire on
-        // another.
+        // The tracking service and the Settings screen each construct their own AlertPlayer, so
+        // playback state is shared across instances for stop() and the queue to see what the others
+        // started. Everything below is guarded by `lock`.
         private val lock = Any()
         private val queue = ArrayDeque<Pending>()
         private var currentPlayer: MediaPlayer? = null

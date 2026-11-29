@@ -1,6 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.RoutePoint
 import kotlin.math.asin
 import kotlin.math.ceil
 import kotlin.math.cos

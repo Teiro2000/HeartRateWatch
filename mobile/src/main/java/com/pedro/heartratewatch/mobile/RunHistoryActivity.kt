@@ -46,14 +46,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.DistanceUnit
-import com.pedro.heartratewatch.shared.PACE_UNITS
-import com.pedro.heartratewatch.shared.RunSummary
-import com.pedro.heartratewatch.shared.TrainingSettings
-import com.pedro.heartratewatch.shared.formatDistance
-import com.pedro.heartratewatch.shared.formatPace
-import com.pedro.heartratewatch.shared.formatSpeed
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -129,7 +121,7 @@ private fun RunHistoryScreen(
             val result = runCatching {
                 val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                     ?: error("Could not open the chosen file for reading")
-                repository.importRuns(repository.parseCsv(text))
+                repository.importRuns(RunCsv.parse(text))
             }
             snackbarHostState.showSnackbar(
                 result.fold(
@@ -202,7 +194,7 @@ private fun RunHistoryScreen(
             Spacer(Modifier.height(16.dp))
 
             if (runs.isEmpty()) {
-                Text("No workouts recorded yet -- finish one on your watch to see it here.")
+                Text("No cardio recorded yet -- start one from the Cardio menu to see it here.")
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(runs, key = { it.startedAtMillis }) { run ->
@@ -276,14 +268,12 @@ private fun RunRow(
                 Text(run.activityType.displayName(), style = MaterialTheme.typography.labelLarge)
                 Text("${Progression.cardioXp(run)} XP", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            // The route, for sessions that recorded one (outdoor, from the watch or the phone).
+            // The route, for outdoor sessions that recorded one.
             if (run.activityType.usesGps) RouteMap(run.startedAtMillis, distanceUnit, showsSpeed = run.activityType.showsSpeed)
             Text("Duration: %d:%02d".format(run.durationSeconds / 60, run.durationSeconds % 60))
             if (run.stoppedSeconds > 0) {
                 Text("Time stopped: %d:%02d".format(run.stoppedSeconds / 60, run.stoppedSeconds % 60))
             }
-            // Sessions tracked by the phone alone have no heart rate.
-            if (run.avgBpm > 0) Text("Avg ${run.avgBpm} bpm, max ${run.maxBpm} bpm, min ${run.minBpm} bpm")
             if (isBike) {
                 Text(
                     if (run.distanceMeters > 0f) "Distance: ${formatDistance(run.distanceMeters, distanceUnit)}"

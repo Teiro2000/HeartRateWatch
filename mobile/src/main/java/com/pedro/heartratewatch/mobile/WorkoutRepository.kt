@@ -14,7 +14,7 @@ private val Context.workoutDataStore by preferencesDataStore(name = "workouts")
 
 /**
  * Everything the Workout side of the app stores: the exercise database, templates, finished
- * workouts, and the one workout currently in progress. Phone-only (nothing syncs to the watch).
+ * workouts, and the one workout currently in progress.
  * Each is a small JSON string in a Preferences DataStore -- same approach as RunHistoryRepository,
  * and plenty for notepad-sized data without adding a database dependency.
  */

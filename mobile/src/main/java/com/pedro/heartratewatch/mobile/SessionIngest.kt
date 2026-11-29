@@ -5,21 +5,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.google.android.gms.wearable.DataClient
-import com.google.android.gms.wearable.DataMapItem
-import com.google.android.gms.wearable.Wearable
-import com.pedro.heartratewatch.shared.DataLayerPaths
-import com.pedro.heartratewatch.shared.RunSummary
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.tasks.await
 
 /**
- * Where a finished cardio session lands, whether it was tracked by the watch or by the phone itself:
- * it is added to History (once -- a session that arrives twice is ignored), its route is saved, and
- * any personal bests it set are recorded and announced.
+ * Where a finished cardio session lands: it is added to History (once -- a session that arrives twice
+ * is ignored), its route is saved, and any personal bests it set are recorded and announced.
  */
 object SessionIngest {
 
@@ -39,29 +31,6 @@ object SessionIngest {
             notifyRecords(app, texts)
         }
         return true
-    }
-
-    /**
-     * Sessions the watch has finished but the phone hasn't picked up yet (the watch was out of range
-     * at the time, or this app wasn't running): read them from the Data Layer, add them, and clear
-     * them from it. Called whenever the app opens, and the listener service handles new ones live.
-     */
-    suspend fun pullPending(context: Context) {
-        val app = context.applicationContext
-        val client = Wearable.getDataClient(app)
-        val uri = Uri.Builder().scheme("wear").path(DataLayerPaths.RUN_SUMMARY).build()
-        val items = runCatching { client.getDataItems(uri, DataClient.FILTER_PREFIX).await() }.getOrNull() ?: return
-        try {
-            for (item in items) {
-                val map = DataMapItem.fromDataItem(item).dataMap
-                val summaryBytes = map.getByteArray("summary") ?: continue
-                val summary = runCatching { RunSummary.fromBytes(summaryBytes) }.getOrNull() ?: continue
-                ingest(app, summary, map.getByteArray("route"))
-                runCatching { client.deleteDataItems(item.uri).await() }
-            }
-        } finally {
-            items.release()
-        }
     }
 
     private fun notifyRecords(context: Context, texts: List<String>) {

@@ -1,7 +1,6 @@
 package com.pedro.heartratewatch.mobile
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.core.content.ContextCompat
 import android.os.Build
@@ -49,7 +48,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,29 +61,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.android.gms.wearable.DataClient
-import com.google.android.gms.wearable.DataEvent
-import com.google.android.gms.wearable.DataMapItem
-import com.google.android.gms.wearable.Wearable
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.defaultSettingsFor
-import com.pedro.heartratewatch.shared.formatSpeed
-import com.pedro.heartratewatch.shared.paceFromSpeedKmh
-import com.pedro.heartratewatch.shared.speedInUnit
-import com.pedro.heartratewatch.shared.speedKmhFromPace
-import com.pedro.heartratewatch.shared.speedKmhFromUnit
-import com.pedro.heartratewatch.shared.speedUnitLabel
-import com.pedro.heartratewatch.shared.AlertType
-import com.pedro.heartratewatch.shared.DataLayerPaths
-import com.pedro.heartratewatch.shared.DistanceUnit
-import com.pedro.heartratewatch.shared.PACE_UNITS
-import com.pedro.heartratewatch.shared.ThresholdMode
-import com.pedro.heartratewatch.shared.TrainingSettings
-import com.pedro.heartratewatch.shared.formatDistance
-import com.pedro.heartratewatch.shared.formatPace
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,44 +72,20 @@ class MainActivity : ComponentActivity() {
 
     private val settingsRepository by lazy { SettingsRepository(applicationContext) }
     private val runHistoryRepository by lazy { RunHistoryRepository(applicationContext) }
-    private val calibrationRepository by lazy { CalibrationRepository(applicationContext) }
-
-    // Live-only (registered while this Activity is actually open), not manifest-declared --
-    // unlike settings/dashboard-stats sync there's nothing useful to cold-start this for: the
-    // whole point of LIVE_RUN_SYNC is showing it on screen, and if the app isn't open there's no
-    // screen to show it on. Accepting up to one throttle interval's delay (see
-    // ExerciseSessionService.refreshTile) before the first number appears after opening the app
-    // mid-run is a fine tradeoff for not needing a background service for this.
-    private val liveRunListener = DataClient.OnDataChangedListener { dataEvents ->
-        dataEvents.filter { it.type == DataEvent.TYPE_CHANGED }
-            .filter { it.dataItem.uri.path == DataLayerPaths.LIVE_RUN_SYNC }
-            .forEach { event -> LiveRunState.applyFrom(DataMapItem.fromDataItem(event.dataItem).dataMap) }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Wearable.getDataClient(this).addListener(liveRunListener)
         setContent {
             PipBoyTheme {
-                SettingsScreen(
-                    settingsRepository,
-                    calibrationRepository,
-                    runHistoryRepository
-                )
+                SettingsScreen(settingsRepository, runHistoryRepository)
             }
         }
-    }
-
-    override fun onDestroy() {
-        Wearable.getDataClient(this).removeListener(liveRunListener)
-        super.onDestroy()
     }
 }
 
 @Composable
 private fun SettingsScreen(
     repository: SettingsRepository,
-    calibrationRepository: CalibrationRepository,
     runHistoryRepository: RunHistoryRepository
 ) {
     val context = LocalContext.current
@@ -180,7 +133,7 @@ private fun SettingsScreen(
             }
             HorizontalDivider()
 
-            PhoneTrackingControls(liveRun, selectedCardio)
+            TrackingControls(liveRun, selectedCardio)
             MenuListRowWithValue("Select Exercise", Icons.AutoMirrored.Outlined.DirectionsRun, selectedCardio.displayName()) {
                 context.startActivity(Intent(context, SelectExerciseActivity::class.java))
             }
@@ -189,7 +142,7 @@ private fun SettingsScreen(
             MenuListRow("History", Icons.Outlined.History) { context.startActivity(Intent(context, RunHistoryActivity::class.java)) }
 
             HorizontalDivider()
-            // The per-activity settings (heart rate, pace, distance target and so on) start closed, down here.
+            // The per-activity settings (pace, distance target and so on) start closed, down here.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -201,34 +154,28 @@ private fun SettingsScreen(
                 Text("Settings ${if (settingsExpanded) "▲" else "▼"}", style = MaterialTheme.typography.titleLarge)
             }
             HorizontalDivider()
-            if (settingsExpanded) CardioSettingsContent(repository, calibrationRepository)
+            if (settingsExpanded) CardioSettingsContent(repository)
         }
     }
 }
 
 /**
- * The Cardio settings (per-activity heart rate, pace, target, Strava, plus break length and warmup),
- * shown inside the main Settings screen. Edits save themselves shortly after you stop typing and sync to the watch.
+ * The Cardio settings (per-activity pace and target, plus break length and warmup), shown on the
+ * Cardio menu. Edits save themselves shortly after you stop typing.
  */
 @Composable
-internal fun CardioSettingsContent(
-    repository: SettingsRepository,
-    calibrationRepository: CalibrationRepository
-) {
-    val scope = rememberCoroutineScope()
-    // Heart rate / pace / target settings are kept per activity; this picks which one the sections below edit.
+private fun CardioSettingsContent(repository: SettingsRepository) {
+    // Pace / target settings are kept per activity; this picks which one the sections below edit.
     var selectedActivity by remember { mutableStateOf(ActivityType.RUN) }
     val saved by remember(selectedActivity) { repository.settingsFlow(selectedActivity) }
         .collectAsStateWithLifecycle(initialValue = defaultSettingsFor(selectedActivity))
-    val latestCalibration by calibrationRepository.latestFlow.collectAsStateWithLifecycle(initialValue = null)
     var draft by remember(saved) { mutableStateOf(saved) }
     val paceUnit = draft.paceUnit
     val targetDistanceUnit = draft.distanceUnit
 
-    // Auto-saves (and syncs to the watch) shortly after the user stops editing, rather than
-    // requiring an explicit Save tap. Debounced, not immediate: LaunchedEffect cancels and
-    // restarts its delay every time `draft` changes, so typing several digits in a row collapses
-    // into a single save once they pause, instead of a save-and-resync-to-watch per keystroke.
+    // Auto-saves shortly after the user stops editing, rather than requiring an explicit Save tap.
+    // Debounced, not immediate: LaunchedEffect cancels and restarts its delay every time `draft`
+    // changes, so typing several digits in a row collapses into a single save once they pause.
     // NumberField/PaceField only ever call onChange with a fully parsed value, so `draft` is
     // always internally valid here -- nothing blank ever gets this far.
     LaunchedEffect(draft) {
@@ -252,17 +199,17 @@ internal fun CardioSettingsContent(
                 NumberFieldWithInfo(
                     "Break length (seconds)",
                     draft.breakTimerSeconds,
-                    info = "While a break is running, no new heart rate or pace alerts play.",
+                    info = "After a too fast alert, no new pace alerts play for this long.",
                     onChange = { draft = draft.copy(breakTimerSeconds = it) }
                 )
                 NumberFieldWithInfo(
                     "Warmup period (seconds)",
                     draft.warmupSeconds,
-                    info = "For this long after you start, you won't get low heart rate or pace too slow alerts.",
+                    info = "For this long after you start, you won't get pace too slow alerts.",
                     onChange = { draft = draft.copy(warmupSeconds = it) }
                 )
-                // The next two follow the activity picked above. The target applies to every
-                // activity, including the stationary bike (it just earns a star in History).
+                // The target follows the activity picked above. It applies to every activity,
+                // including the stationary bike (it just earns a star in History).
                 DistanceUnitField(
                     "Distance target (optional, 0 = none)",
                     draft.distanceTargetMeters,
@@ -270,73 +217,6 @@ internal fun CardioSettingsContent(
                     onUnitChange = { draft = draft.copy(distanceUnit = it) },
                     onMetersChange = { draft = draft.copy(distanceTargetMeters = it) }
                 )
-                SwitchRow(
-                    "Launch Strava once you start a session (if installed on watch)",
-                    draft.launchStravaOnStart
-                ) {
-                    draft = draft.copy(launchStravaOnStart = it)
-                }
-            }
-
-            AccordionSection(
-                "Heart rate",
-                expanded = expandedInnerSection == "Heart rate",
-                onToggle = { expandedInnerSection = if (expandedInnerSection == "Heart rate") null else "Heart rate" }
-            ) {
-                // Independent of the Pace section's toggle below -- either, both, or neither can
-                // be on.
-                SwitchRow("Enable heart rate alerts", draft.heartRateAlertsEnabled) {
-                    draft = draft.copy(heartRateAlertsEnabled = it)
-                }
-                Text(
-                    latestCalibration?.let {
-                        val date = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.recordedAtMillis))
-                        "Calibrated max HR: ${it.bpm} bpm ($date)"
-                    } ?: "No max HR calibration yet."
-                )
-                Button(onClick = { scope.launch { calibrationRepository.requestCalibrationOnWatch() } }) {
-                    Text("Start calibration on watch")
-                }
-                NumberField(
-                    "Manual max HR override (bpm, optional -- overrides calibration)",
-                    draft.manualMaxHrBpm ?: 0,
-                    optional = true,
-                    onChange = { draft = draft.copy(manualMaxHrBpm = if (it > 0) it else null) }
-                )
-                SwitchRow(
-                    "Use % of max HR instead of bpm",
-                    draft.thresholdMode == ThresholdMode.PERCENT_MAX_HR
-                ) { usePercent ->
-                    draft = draft.copy(
-                        thresholdMode = if (usePercent) ThresholdMode.PERCENT_MAX_HR else ThresholdMode.BPM
-                    )
-                }
-                val effectiveMaxHr = draft.manualMaxHrBpm ?: latestCalibration?.bpm
-                if (draft.thresholdMode == ThresholdMode.PERCENT_MAX_HR) {
-                    NumberField(
-                        "Lower threshold (% of max HR)",
-                        draft.lowerThresholdPercent,
-                        onChange = { draft = draft.copy(lowerThresholdPercent = it) }
-                    )
-                    Text("= ${draft.resolvedLowerBpm(effectiveMaxHr)} bpm")
-                    NumberField(
-                        "Upper threshold (% of max HR)",
-                        draft.upperThresholdPercent,
-                        onChange = { draft = draft.copy(upperThresholdPercent = it) }
-                    )
-                    Text("= ${draft.resolvedUpperBpm(effectiveMaxHr)} bpm")
-                } else {
-                    NumberField(
-                        "Lower threshold (bpm)",
-                        draft.lowerThresholdBpm,
-                        onChange = { draft = draft.copy(lowerThresholdBpm = it) }
-                    )
-                    NumberField(
-                        "Upper threshold (bpm)",
-                        draft.upperThresholdBpm,
-                        onChange = { draft = draft.copy(upperThresholdBpm = it) }
-                    )
-                }
             }
 
             if (selectedActivity.usesGps) {
@@ -402,9 +282,9 @@ internal fun CardioSettingsContent(
 
 /**
  * Collapsible group of settings. `expanded`/`onToggle` are owned by the caller rather than kept
- * internally, so SettingsScreen can enforce that only one of General/Heart rate/Pace/Target/
- * Alert volume is ever open at once -- opening one closes whichever other one was open, instead
- * of them stacking up independently.
+ * internally, so the caller can enforce that only one of its sections (General/Pace) is ever open
+ * at once -- opening one closes whichever other one was open, instead of them stacking up
+ * independently.
  */
 @Composable
 internal fun AccordionSection(
@@ -463,12 +343,11 @@ internal fun AlertVolumeControl(initialDb: Int, onTest: () -> Unit, onVolumeChan
 }
 
 /**
- * "Track with phone": start a cardio session on the phone's own GPS instead of the watch (no heart
- * rate, everything else works). Hidden while the watch is running its own session; while the phone
- * is tracking it turns into a Stop button.
+ * "Start Cardio" begins tracking the selected activity with the phone's GPS; while a session is
+ * running it turns into a Stop button.
  */
 @Composable
-private fun PhoneTrackingControls(liveRun: LiveRunState.Snapshot, selected: ActivityType) {
+private fun TrackingControls(liveRun: LiveRunState.Snapshot, selected: ActivityType) {
     val context = LocalContext.current
     var pendingType by remember { mutableStateOf<ActivityType?>(null) }
 
@@ -500,13 +379,13 @@ private fun PhoneTrackingControls(liveRun: LiveRunState.Snapshot, selected: Acti
         }
     }
 
-    if (liveRun.isActive && liveRun.phoneSession) {
+    if (liveRun.isActive) {
         OutlinedButton(
             onClick = { PhoneTrackingService.stop(context) },
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Stop phone tracking", color = MaterialTheme.colorScheme.error) }
-    } else if (!liveRun.isActive) {
+        ) { Text("Stop Cardio", color = MaterialTheme.colorScheme.error) }
+    } else {
         // Same filled green button as "Start Workout" on the Workout menu; it starts whatever is selected.
         Button(onClick = { begin(selected) }, modifier = Modifier.fillMaxWidth()) {
             Text("Start Cardio")
@@ -514,7 +393,7 @@ private fun PhoneTrackingControls(liveRun: LiveRunState.Snapshot, selected: Acti
     }
 }
 
-/** "Heart rate, pace and target settings for: [Running v]" -- which activity the sections below edit. */
+/** Picks which activity the settings sections below edit. */
 @Composable
 private fun ActivityPickerRow(selected: ActivityType, onSelect: (ActivityType) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -601,9 +480,9 @@ internal fun UnitDropdown(selected: DistanceUnit, options: List<DistanceUnit>, o
 }
 
 /**
- * A whole-number field entered in whatever [unit] is currently selected, converted to/from the
- * canonical `meters` value the rest of the app (thresholds, sync, RunSummary) actually uses --
- * changing the display unit never changes what's stored.
+ * A distance field entered in whatever [unit] is currently selected, converted to/from the
+ * canonical `meters` value the rest of the app (alerts, RunSummary) actually uses -- changing the
+ * display unit never changes what's stored.
  */
 @Composable
 private fun DistanceUnitField(
@@ -748,8 +627,8 @@ private fun NumberField(
 /**
  * Like NumberField, but allows one decimal point -- used only for the distance target, where
  * whole km/mi is often too coarse (e.g. "5.5 km"). Everywhere else on this screen stays
- * whole-number-only on purpose (seconds, bpm, percent, min/sec don't have a meaningful fractional
- * input), so this is its own field rather than a flag on NumberField.
+ * whole-number-only on purpose (seconds and min/sec don't have a meaningful fractional input), so
+ * this is its own field rather than a flag on NumberField.
  */
 @Composable
 private fun DecimalField(
@@ -824,13 +703,10 @@ private fun DashboardStatsRow(thisMonth: String, lastWorkout: String) {
     }
 }
 
-/** Takes over the same slot as DashboardStatsRow while a session's active (see LiveRunState) --
- * mirrors the watch tile's own live readouts, mainly so you can glance at the phone to confirm
- * the watch is still actually tracking (e.g. with its own screen off) without waking the watch. */
+/** Takes over the same slot as DashboardStatsRow while a session is active (see LiveRunState). */
 @Composable
 private fun LiveRunStatsRow(state: LiveRunState.Snapshot, settings: TrainingSettings) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        if (!state.phoneSession) StatItem("BPM", state.currentBpm?.toString() ?: "--")
         if (state.activityType.usesGps) {
             if (state.activityType.showsSpeed) {
                 StatItem("Speed", state.currentPaceSecPerKm?.let { formatSpeed(it, settings.paceUnit) } ?: "--")

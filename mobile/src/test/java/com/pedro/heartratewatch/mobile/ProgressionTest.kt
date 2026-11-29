@@ -1,7 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.RunSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,7 +10,7 @@ class ProgressionTest {
 
     private fun run(type: ActivityType, km: Float, minutes: Int, pack: Float = 0f, star: Boolean = false, stoppedSeconds: Int = 0) =
         RunSummary(
-            startedAtMillis = 0, durationSeconds = minutes * 60, avgBpm = 0, maxBpm = 0, minBpm = 0,
+            startedAtMillis = 0, durationSeconds = minutes * 60,
             distanceMeters = km * 1000f, activityType = type, packWeightLb = pack,
             stoppedSeconds = stoppedSeconds, reachedTarget = star
         )
