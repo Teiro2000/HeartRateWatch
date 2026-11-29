@@ -13,8 +13,7 @@ private val Context.themePreferenceDataStore by preferencesDataStore(name = "the
 
 /**
  * The "use a light theme instead of the default Pip-Boy dark theme" toggle. Its own separate
- * DataStore (rather than folding into SettingsRepository) means flipping it can write through
- * immediately without racing the Cardio settings' own draft/save cycle -- see PipBoyTheme.
+ * DataStore, so flipping it writes through immediately -- see PipBoyTheme.
  */
 class ThemePreferenceRepository(private val context: Context) {
 

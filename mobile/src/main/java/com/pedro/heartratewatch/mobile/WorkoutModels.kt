@@ -19,14 +19,20 @@ enum class WeightUnit(val symbol: String, private val lbPerUnit: Double) {
     fun toLb(value: Double): Double = value * lbPerUnit
 }
 
-/** One entry in the exercise database. Built-ins ship with the app but can be deleted like any other (and restored). */
-data class Exercise(val id: String, val name: String, val builtIn: Boolean = false)
+/**
+ * One entry in the exercise database. Built-ins ship with the app but can be deleted like any other (and restored).
+ * A [timed] exercise (a plank, say) is logged as how long each set was held instead of weight and reps.
+ */
+data class Exercise(val id: String, val name: String, val builtIn: Boolean = false, val timed: Boolean = false)
 
 /** A reusable workout (e.g. "Leg day"): just an ordered list of exercises to start from. */
 data class WorkoutTemplate(val id: String, val name: String, val exerciseIds: List<String>)
 
-/** One set. Either field can be blank while it's still being filled in. */
-data class LoggedSet(val id: String, val weight: Double? = null, val reps: Int? = null)
+/**
+ * One set: weight and reps, or for a timed exercise how many [seconds] it was held. Any field can be
+ * blank while it's still being filled in.
+ */
+data class LoggedSet(val id: String, val weight: Double? = null, val reps: Int? = null, val seconds: Int? = null)
 
 /**
  * One exercise within a workout. [exerciseName] is copied in rather than looked up, so history
@@ -40,11 +46,18 @@ data class ExerciseLog(
     val intensity: Intensity? = null,
     val note: String = "",
     /** Ticked with the "Done" button during a workout, only to see at a glance what's finished. Never kept in history. */
-    val done: Boolean = false
+    val done: Boolean = false,
+    /** Copied from the exercise, like its name: the sets are times rather than weight and reps. */
+    val timed: Boolean = false
 ) {
-    /** Whether any set has a weight or reps typed in (a blank set doesn't count). */
-    val hasData: Boolean get() = sets.any { it.weight != null || it.reps != null }
+    /** Whether any set has something typed in (a blank set doesn't count). */
+    val hasData: Boolean get() = sets.any { it.hasData }
 }
+
+val LoggedSet.hasData: Boolean get() = weight != null || reps != null || seconds != null
+
+/** 75 -> "1:15". */
+fun formatSeconds(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
 
 /** A workout in progress (finishedAtMillis == null) or in history. */
 data class WorkoutLog(
@@ -96,9 +109,21 @@ fun unusedExercises(
     return exercises.filter { it.id !in used }
 }
 
+/** Whether a new exercise with this name starts out time-based: planks and hangs are held, not repped. */
+fun looksTimed(name: String): Boolean = Regex("""(?i)\b(planks?|dead hang|wall sit)\b""").containsMatchIn(name)
+
 /** Starting set of exercises, so the database isn't empty on first launch. */
 val DEFAULT_EXERCISES: List<Exercise> = listOf(
     "Squat", "Deadlift", "Bench Press", "Overhead Press", "Barbell Row", "Chin-Up",
     "Dip", "Leg Press", "Romanian Deadlift", "Lat Pulldown", "Incline Bench Press",
-    "Dumbbell Curl", "Triceps Pushdown", "Leg Extension", "Calf Raise"
-).map { Exercise(id = "builtin_" + it.lowercase().replace(Regex("[^a-z0-9]+"), "_"), name = it, builtIn = true) }
+    "Dumbbell Curl", "Triceps Pushdown", "Leg Extension", "Calf Raise", "Plank"
+).map {
+    Exercise(id = "builtin_" + it.lowercase().replace(Regex("[^a-z0-9]+"), "_"), name = it, builtIn = true, timed = looksTimed(it))
+}
+
+/** A saved exercise list from before planks existed gets one: an existing "Plank" becomes timed, else one is added. */
+fun withPlank(exercises: List<Exercise>): List<Exercise> {
+    fun isPlank(e: Exercise) = e.name.trim().equals("plank", ignoreCase = true)
+    return if (exercises.any(::isPlank)) exercises.map { if (isPlank(it)) it.copy(timed = true) else it }
+    else exercises + DEFAULT_EXERCISES.first { it.id == "builtin_plank" }
+}

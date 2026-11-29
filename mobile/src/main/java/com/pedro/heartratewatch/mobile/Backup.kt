@@ -12,25 +12,23 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * One file with everything the app keeps on this phone: the saved data of every part of it (cardio
- * history, workouts, templates and exercises, settings, personal bests, level progress) and the saved
- * routes. It's a zip of the app's own data files, so a restore brings back exactly what was saved.
- * Anything else in an older backup (such as food photos) is ignored.
- *
- * Not included: the alert volume (kept in a plain settings file, not the data files).
+ * One file with everything the app keeps on this phone: the saved data of every part of it (workouts,
+ * templates and exercises, stretches, bodyweight, settings and personal bests). It's a zip of the
+ * app's own data files, so a restore brings back exactly what was saved. Anything else in an older
+ * backup (cardio history and routes, XP, food photos) is ignored.
  */
 object Backup {
 
     private const val FORMAT = 1
     private const val META = "meta.json"
     private const val STAGING = "restore_staged"
-    private val ALLOWED = Regex("^(datastore/[A-Za-z0-9_.-]+\\.preferences_pb|routes/[0-9]+\\.bin)$")
+    private val ALLOWED = Regex("^datastore/([A-Za-z0-9_.-]+)\\.preferences_pb$")
 
-    private fun dataFiles(context: Context): List<Pair<String, File>> {
-        val datastore = File(context.filesDir, "datastore").listFiles { f -> f.name.endsWith(".preferences_pb") }.orEmpty()
-        val routes = File(context.filesDir, "routes").listFiles { f -> f.name.endsWith(".bin") }.orEmpty()
-        return datastore.map { "datastore/${it.name}" to it } + routes.map { "routes/${it.name}" to it }
-    }
+    private fun isRestorable(name: String) = ALLOWED.matchEntire(name)?.let { it.groupValues[1] !in RetiredData.STORES } == true
+
+    private fun dataFiles(context: Context): List<Pair<String, File>> =
+        File(context.filesDir, "datastore").listFiles { file -> file.name.endsWith(".preferences_pb") }.orEmpty()
+            .map { "datastore/${it.name}" to it }
 
     /** Writes the backup; returns how many data files went in. */
     fun write(context: Context, out: OutputStream): Int {
@@ -67,7 +65,7 @@ object Backup {
                 if (entry.name == META) {
                     val meta = runCatching { JSONObject(String(bytes)) }.getOrNull()
                     valid = meta?.optString("app") == "PulseGuard" && meta.optInt("format") == FORMAT
-                } else if (ALLOWED.matches(entry.name)) {
+                } else if (isRestorable(entry.name)) {
                     entries[entry.name] = bytes
                 }
             }
@@ -96,7 +94,6 @@ object Backup {
         // Only the data this app owns is replaced: everything old goes, then the backup's files are written.
         dataFiles(context).forEach { (_, file) -> file.delete() }
         File(context.filesDir, "datastore").mkdirs()
-        File(context.filesDir, "routes").mkdirs()
         staging.walkTopDown().filter { it.isFile }.forEach { file ->
             file.copyTo(File(context.filesDir, file.relativeTo(staging).path), overwrite = true)
         }

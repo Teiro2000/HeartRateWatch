@@ -68,6 +68,10 @@ internal fun epley(weight: Double, reps: Int): Double = if (reps <= 1) weight el
 internal fun workoutRecords(history: List<WorkoutLog>, workout: WorkoutLog, unit: WeightUnit): List<String> {
     val out = mutableListOf<String>()
     workout.exercises.distinctBy { it.exerciseId }.forEach { log ->
+        if (buildHoldPoints(history, log.exerciseId).any { it.millis == workout.startedAtMillis && it.pr }) {
+            val hold = buildHoldPoints(history, log.exerciseId).first { it.millis == workout.startedAtMillis }
+            out += "${log.exerciseName}: longest hold ${formatSeconds(hold.seconds)}"
+        }
         val point = buildPoints(history, log.exerciseId).firstOrNull { it.millis == workout.startedAtMillis } ?: return@forEach
         if (point.e1rmPr) out += "${log.exerciseName}: new est. 1RM ${formatWeight(unit.fromLb(point.e1rmLb))} ${unit.symbol}"
         if (point.topWeightPr) {
@@ -105,12 +109,32 @@ internal fun buildPoints(history: List<WorkoutLog>, exerciseId: String): List<Pr
     }
 }
 
+/** One workout's longest hold of a timed exercise. */
+internal data class HoldPoint(
+    val millis: Long,
+    val templateName: String,
+    val seconds: Int,
+    /** Longer than every earlier workout's (the first workout is only a baseline). */
+    val pr: Boolean
+)
+
+internal fun buildHoldPoints(history: List<WorkoutLog>, exerciseId: String): List<HoldPoint> {
+    var best = 0
+    return history.sortedBy { it.startedAtMillis }.mapNotNull { workout ->
+        val longest = workout.exercises.filter { it.exerciseId == exerciseId }
+            .flatMap { it.sets }.mapNotNull { it.seconds }.filter { it > 0 }.maxOrNull() ?: return@mapNotNull null
+        val point = HoldPoint(workout.startedAtMillis, workout.templateName, longest, pr = best > 0 && longest > best)
+        best = maxOf(best, longest)
+        point
+    }
+}
+
 @Composable
 internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
     // Only exercises that actually have a usable set logged are worth offering.
     val exerciseOptions = remember(history) {
         history.flatMap { it.exercises }
-            .filter { log -> log.sets.any { (it.weight ?: 0.0) > 0.0 && (it.reps ?: 0) > 0 } }
+            .filter { log -> log.sets.any { ((it.weight ?: 0.0) > 0.0 && (it.reps ?: 0) > 0) || (it.seconds ?: 0) > 0 } }
             .associate { it.exerciseId to it.exerciseName }
             .entries.sortedBy { it.value.lowercase() }
     }
@@ -131,7 +155,7 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
         item { ScreenTitle("Stats") }
 
         if (effectiveId == null) {
-            item { Text("Finish a workout with some weighted sets and your progress will show up here.") }
+            item { Text("Finish a workout with some weighted or timed sets and your progress will show up here.") }
             return@LazyColumn
         }
 
@@ -161,6 +185,50 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
                     }
                 }
             }
+        }
+
+        // A timed exercise has one line: the longest hold of each workout.
+        if (allPoints.isEmpty()) {
+            val allHolds = buildHoldPoints(history, effectiveId)
+            val holds = range?.let { (from, to) ->
+                val start = from.atStartOfDay(zone).toInstant().toEpochMilli()
+                val end = to.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                allHolds.filter { it.millis in start until end }
+            } ?: allHolds
+            item { DateRangeChips(range) { range = it; selectedPoint = null } }
+            item {
+                if (holds.isEmpty()) {
+                    Text("No workouts for this exercise in that range.")
+                } else {
+                    val dateFormat = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
+                    LineChart(
+                        xMillis = holds.map { it.millis },
+                        series = listOf(
+                            LineSeries(MaterialTheme.colorScheme.primary, holds.map { it.seconds.toDouble() }, holds.map { it.pr })
+                        ),
+                        selected = selectedPoint?.takeIf { it in holds.indices },
+                        onSelect = { selectedPoint = it },
+                        xLabel = { dateFormat.format(Date(it)) },
+                        yLabel = { formatSeconds(it.toInt().coerceAtLeast(0)) }
+                    )
+                }
+            }
+            item { Text("Longest hold per workout. Ring = personal best.", style = MaterialTheme.typography.labelSmall) }
+            if (allHolds.isNotEmpty()) {
+                item {
+                    val best = allHolds.maxBy { it.seconds }
+                    Text("Personal best: ${formatSeconds(best.seconds)} (${formatDate(best.millis)})")
+                }
+            }
+            selectedPoint?.let { holds.getOrNull(it) }?.let { picked ->
+                item {
+                    Text(
+                        "${formatDate(picked.millis)} - ${picked.templateName}: ${formatSeconds(picked.seconds)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            return@LazyColumn
         }
 
         item {

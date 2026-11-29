@@ -44,7 +44,7 @@ import kotlin.math.abs
 internal class LineSeries(val color: Color, val values: List<Double>, val ringed: List<Boolean>)
 
 /**
- * "Custom range" and "All time" chips for the Stats screens. Tapping Custom range asks for a start
+ * "Custom range" and "All time" chips for the Stats screen. Tapping Custom range asks for a start
  * date and then an end date; [range] null means all time.
  */
 @Composable
@@ -84,7 +84,7 @@ private const val TOP_PAD_DP = 12f
 private const val BOTTOM_PAD_DP = 24f
 
 /**
- * The line chart used by both the workout Progress screen and the run Stats screen: dots joined
+ * The line chart on the workout Stats screen: dots joined
  * by lines, x spread out by time, y scaled to fit, a vertical marker on the tapped point. Tapping
  * within ~40dp of a point's column calls [onSelect] with its index (tapping elsewhere clears it).
  * [xMillis] must be ascending and every series needs one value per entry.

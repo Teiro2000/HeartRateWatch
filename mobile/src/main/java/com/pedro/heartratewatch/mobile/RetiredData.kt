@@ -1,31 +1,39 @@
 package com.pedro.heartratewatch.mobile
 
+import android.app.NotificationManager
+import android.content.Context
 import java.io.File
 
 /**
- * What removed features saved on the phone, and deleting it for good: the food diary and its label photos,
- * the max heart rate calibration, and the heart rate and Strava settings. Run whenever the app opens (it does
- * nothing once they are gone), so restoring an older backup doesn't bring them back.
+ * Erases for good what removed features saved on this phone: cardio history and routes with their
+ * settings, XP and the old reminder, cardio personal bests, and the food diary, its label photos and
+ * the heart rate calibration. Safe to run every time the app opens (it does nothing once they are
+ * gone), so neither restoring an older backup nor Android's own app backup brings them back.
  */
 object RetiredData {
 
-    private val FILES = listOf(
-        "datastore/calories.preferences_pb",
-        "datastore/max_hr_calibration.preferences_pb",
-        "food_photos"
+    /** DataStores nothing reads any more. A restore ignores them too (see [Backup]). */
+    val STORES = setOf(
+        "run_history", "training_settings", "display_distance_unit", "selected_cardio",
+        "progression_settings", "streak_reminder", "calories", "max_hr_calibration"
     )
 
-    /** Names of settings that are no longer used; each could also be saved per activity, with `_<ACTIVITY>` on the end. */
-    private val SETTINGS = listOf(
-        "hr_alerts_enabled", "lower_bpm", "upper_bpm", "threshold_mode", "lower_percent", "upper_percent",
-        "manual_max_hr", "launch_strava_on_start"
-    )
+    private val FOLDERS = listOf("routes", "food_photos")
+
+    private val CHANNELS = listOf("phone_tracking", "streak_reminder", "personal_bests")
 
     fun deleteFiles(filesDir: File, cacheDir: File) {
-        FILES.forEach { File(filesDir, it).deleteRecursively() }
+        STORES.forEach { File(filesDir, "datastore/$it.preferences_pb").delete() }
+        FOLDERS.forEach { File(filesDir, it).deleteRecursively() }
         // Where the camera left the last photo of a nutrition label.
         File(cacheDir, "label_photos").deleteRecursively()
     }
 
-    fun isRetiredSetting(name: String): Boolean = SETTINGS.any { name == it || name.startsWith("${it}_") }
+    suspend fun purge(context: Context) {
+        deleteFiles(context.filesDir, context.cacheDir)
+        context.deleteSharedPreferences("custom_sounds")   // the cardio alert volume
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        CHANNELS.forEach(notifications::deleteNotificationChannel)
+        RecordsRepository(context).keepOnlyLifts()
+    }
 }

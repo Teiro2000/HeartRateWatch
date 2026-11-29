@@ -1,6 +1,5 @@
 # PulseGuard (HeartRateWatch)
 
-An Android training app: GPS tracking for runs, walks and bike rides with pace and distance alerts;
-cardio history with route maps (including a 3D view), CSV export/import, records and a
-fastest-1/5/10km leaderboard; a strength workout log with XP, levels, ranks and streaks; a weekly
-recap; and backup and restore.
+An Android training app: a random daily stretch routine for posture and back balance, with timers, a
+streak and a reminder; a strength workout log with timed exercises such as planks; strength ranks by
+bodyweight for each lift and overall, with rank calculators; a weekly recap; and backup and restore.
