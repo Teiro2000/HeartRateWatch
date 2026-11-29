@@ -30,6 +30,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
@@ -138,6 +140,11 @@ private fun HomeScreen() {
     val recordsRepository = remember { RecordsRepository(context.applicationContext) }
     val pendingRecords by recordsRepository.pendingFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val bannerScope = rememberCoroutineScope()
+    // Clears out what removed features left on the phone.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { RetiredData.deleteFiles(context.filesDir, context.cacheDir) }
+        SettingsRepository(context.applicationContext).removeRetiredSettings()
+    }
     // Re-arm the daily reminder alarm whenever the app opens (it's cleared if the app was force-stopped).
     LaunchedEffect(Unit) {
         StreakReminder.schedule(context.applicationContext, StreakReminderRepository(context.applicationContext).current())

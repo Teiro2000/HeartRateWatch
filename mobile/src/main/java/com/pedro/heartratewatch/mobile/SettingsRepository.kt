@@ -63,6 +63,13 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { prefs -> write(prefs, type, settings) }
     }
 
+    /** Deletes the settings of removed features (see [RetiredData]); nothing is written when there are none. */
+    suspend fun removeRetiredSettings() {
+        context.settingsDataStore.edit { prefs ->
+            prefs.asMap().keys.filter { RetiredData.isRetiredSetting(it.name) }.forEach { prefs.remove(it) }
+        }
+    }
+
     private fun write(prefs: MutablePreferences, type: ActivityType, settings: TrainingSettings) {
         val s = suffix(type)
         prefs[booleanPreferencesKey("pace_alerts_enabled$s")] = settings.paceAlertsEnabled
