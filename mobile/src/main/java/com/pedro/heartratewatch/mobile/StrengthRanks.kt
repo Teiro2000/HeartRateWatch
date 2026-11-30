@@ -79,7 +79,8 @@ data class Overall(val score: Double?, val missingMainLifts: List<String>) {
  * profile whenever it's shown.
  *
  *  - Each set gets an estimated one-rep max (Epley, counting at most [MAX_REPS] reps), divided by
- *    bodyweight; a timed set is just its seconds.
+ *    bodyweight; a timed set is just its seconds. Squat, bench and deadlift have the bar added to
+ *    the logged weight first (see [barLb]).
  *  - That is scored against the lift's standard: beginner 20, novice 40, intermediate 60,
  *    advanced 80, elite 100, with straight lines between and up to [MAX_SCORE] beyond.
  *  - An exercise's score is its best set ever. The score picks the rank (see [RANKS]).
@@ -160,6 +161,7 @@ object StrengthRanks {
         lift(
             "chin_up", "Chin-Up / Pull-Up", a(0.85, 1.05, 1.25, 1.5, 1.75), a(0.65, 0.85, 1.0, 1.2, 1.45),
             "chin up", "chinup", "pull up", "pullup", "assisted chin up", "assisted pull up",
+            "wide pull up", "wide pullup", "wide grip pull up", "wide grip pullup",
             kind = LiftKind.BODYWEIGHT, importance = 1.0
         ),
         lift(
@@ -208,7 +210,7 @@ object StrengthRanks {
         ),
         lift(
             "lat_pulldown", "Lat Pulldown", a(0.5, 0.75, 1.0, 1.5, 1.75), a(0.3, 0.45, 0.7, 0.95, 1.3),
-            "lat pulldown", "pulldown"
+            "lat pulldown", "pulldown", "reverse lat pulldown", "reverse grip lat pulldown"
         ),
         lift(
             "cable_row", "Seated Cable Row", a(0.5, 0.75, 1.0, 1.5, 2.0), a(0.3, 0.45, 0.65, 0.95, 1.3),
@@ -235,6 +237,41 @@ object StrengthRanks {
             "hip thrust", "barbell hip thrust"
         ),
         lift(
+            "standing_leg_curl", "Standing Leg Curl", a(0.2, 0.3, 0.45, 0.65, 0.85), a(0.15, 0.2, 0.35, 0.5, 0.65),
+            "standing leg curl", "single leg curl"
+        ),
+        lift(
+            "chest_press", "Chest Press", a(0.5, 0.75, 1.25, 1.75, 2.25), a(0.2, 0.4, 0.65, 1.0, 1.4),
+            "chest press", "machine chest press", "seated chest press", importance = 1.0
+        ),
+        // Judged on the whole weight moved, as on a machine, not per dumbbell.
+        lift(
+            "chest_supported_row", "Chest Supported Row", a(0.5, 0.8, 1.15, 1.55, 2.0), a(0.25, 0.45, 0.7, 1.0, 1.35),
+            "chest supported row", "chest supported dumbbell row", "machine row", importance = 1.0
+        ),
+        // One weight for both hands.
+        lift(
+            "skull_crusher", "Skull Crusher", a(0.15, 0.3, 0.45, 0.65, 0.9), a(0.1, 0.15, 0.3, 0.45, 0.6),
+            "skull crusher", "skullcrusher", "dumbbell skull crusher", "lying triceps extension"
+        ),
+        lift(
+            "face_pull", "Face Pull", a(0.15, 0.3, 0.5, 0.75, 1.0), a(0.1, 0.2, 0.3, 0.45, 0.65),
+            "face pull", "seated face pull", "standing face pull", "cable face pull"
+        ),
+        // The next two go by the extra weight held.
+        lift(
+            "back_extension", "Back Extension", a(0.1, 0.25, 0.5, 0.75, 1.05), a(0.05, 0.15, 0.35, 0.55, 0.8),
+            "back extension", "weighted back extension", "hyperextension"
+        ),
+        lift(
+            "situp", "Weighted Sit-Up", a(0.05, 0.15, 0.3, 0.5, 0.75), a(0.03, 0.1, 0.2, 0.35, 0.55),
+            "situp", "sit up", "weighted situp", "weighted sit up"
+        ),
+        lift(
+            "single_leg_hip_thrust", "Single Leg Hip Thrust", a(0.15, 0.3, 0.55, 0.85, 1.2), a(0.1, 0.25, 0.45, 0.7, 1.0),
+            "single leg hip thrust", "single leg dumbbell hip thrust"
+        ),
+        lift(
             "shrug", "Shrug", a(0.5, 1.0, 1.5, 2.0, 2.75), a(0.3, 0.5, 0.85, 1.25, 1.75),
             "shrug", "barbell shrug"
         ),
@@ -251,7 +288,8 @@ object StrengthRanks {
         "dips" to "dip", "ups" to "up", "extensions" to "extension", "pushdowns" to "pushdown",
         "pulldowns" to "pulldown", "planks" to "plank", "shrugs" to "shrug", "thrusts" to "thrust",
         "flies" to "fly", "flys" to "fly", "flyes" to "flye", "presses" to "press", "pullups" to "pullup",
-        "chinups" to "chinup", "db" to "dumbbell", "bb" to "barbell", "dumbell" to "dumbbell"
+        "chinups" to "chinup", "pulls" to "pull", "crushers" to "crusher", "situps" to "situp",
+        "hyperextensions" to "hyperextension", "db" to "dumbbell", "bb" to "barbell", "dumbell" to "dumbbell"
     )
 
     /** "DB Bicep-Curls" -> "dumbbell bicep curl", so names match however they were typed. */
@@ -361,9 +399,10 @@ object StrengthRanks {
         val sets = history.flatMap { it.exercises }.groupBy({ it.exerciseId }, { it.sets })
         return all.values.map { exercise ->
             val (standard, compared) = standardFor(exercise, profile)
+            val bar = barLb(exercise.name)
             val best = if (standard == null) null else {
                 sets[exercise.id].orEmpty().flatten()
-                    .mapNotNull { set -> setScore(set, standard, profile)?.let { set to it } }
+                    .mapNotNull { set -> setScore(set.withBar(bar), standard, profile)?.let { set to it } }
                     .maxByOrNull { it.second }
             }
             LiftResult(exercise, standard, compared, best?.second, best?.first)

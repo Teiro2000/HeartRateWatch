@@ -45,7 +45,7 @@ object WeeklyRecap {
             stretchDays = stretched.size,
             workouts = weekWorkouts.count { w -> w.exercises.any { e -> e.sets.any { (it.reps ?: 0) > 0 || (it.seconds ?: 0) > 0 } } },
             sets = sets.size,
-            liftedLb = sets.sumOf { s -> val w = s.weight ?: 0.0; if (w > 0) w * (s.reps ?: 0) else 0.0 },
+            liftedLb = weekWorkouts.sumOf { w -> w.exercises.sumOf(::volumeLb) },
             holdSeconds = sets.sumOf { it.seconds ?: 0 },
             records = records.filter { inWeek(dayOf(it.timeMillis)) }
         )

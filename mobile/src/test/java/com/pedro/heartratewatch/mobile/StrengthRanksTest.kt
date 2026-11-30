@@ -48,6 +48,29 @@ class StrengthRanksTest {
     }
 
     @Test
+    fun machineAndAccessoryLiftsHaveStandardsToo() {
+        listOf(
+            "Back Extensions" to "back_extension",
+            "Chest Press" to "chest_press",
+            "Chest Supported Dumbbell Row" to "chest_supported_row",
+            "Dumbbell Skull Crusher" to "skull_crusher",
+            "Reverse Lat Pulldown" to "lat_pulldown",
+            "Seated Face Pulls" to "face_pull",
+            "Standing Face Pulls" to "face_pull",
+            "Single Leg Dumbbell Hip Thrust" to "single_leg_hip_thrust",
+            "Situps" to "situp",
+            "Sit-Ups" to "situp",
+            "Standing Leg Curl" to "standing_leg_curl",
+            "Lying Leg Curl" to "leg_curl",
+            "Wide Pull Ups" to "chin_up"
+        ).forEach { (name, id) -> assertEquals(name, id, StrengthRanks.ownStandard(Exercise("x", name))?.id) }
+        // Each alias belongs to one standard only.
+        val aliases = StrengthRanks.STANDARDS.flatMap { it.aliases }
+        assertEquals(aliases.size, aliases.toSet().size)
+        aliases.forEach { assertEquals(it, StrengthRanks.normalize(it)) }
+    }
+
+    @Test
     fun scoresFollowTheAnchorsAndInvert() {
         val anchors = listOf(0.75, 1.25, 1.5, 2.25, 2.75)
         assertEquals(0.0, StrengthRanks.score(0.0, anchors), 1e-9)
@@ -108,11 +131,12 @@ class StrengthRanksTest {
     @Test
     fun theBigThreeAreSeventyPercentOfTheOverallRank() {
         // 200 lb man: each main lift exactly at "intermediate" (60), a curl exactly at "elite" (100).
+        // The main lifts are logged without the 45 lb bar.
         val history = listOf(
             workout(
-                builtIn("Squat") to set(300.0, 1),
-                builtIn("Bench Press") to set(250.0, 1),
-                builtIn("Deadlift") to set(400.0, 1),
+                builtIn("Squat") to set(255.0, 1),
+                builtIn("Bench Press") to set(205.0, 1),
+                builtIn("Deadlift") to set(355.0, 1),
                 builtIn("Dumbbell Curl") to set(120.0, 1)
             )
         )
@@ -123,7 +147,7 @@ class StrengthRanksTest {
 
     @Test
     fun theRankIsProvisionalUntilAllThreeAreLogged() {
-        val history = listOf(workout(builtIn("Squat") to set(300.0, 1)))
+        val history = listOf(workout(builtIn("Squat") to set(255.0, 1)))
         val overall = StrengthRanks.overall(StrengthRanks.results(DEFAULT_EXERCISES, history, man))
         assertEquals(60.0, overall.score!!, 1e-9)
         assertTrue(overall.provisional)
@@ -134,8 +158,8 @@ class StrengthRanksTest {
     fun theBestSetEverCountsAndTwoNamesForALiftCountOnce() {
         val bench = Exercise("mine", "Bench")
         val history = listOf(
-            workout(builtIn("Bench Press") to set(150.0, 1)),
-            workout(builtIn("Bench Press") to set(250.0, 1), bench to set(100.0, 1))
+            workout(builtIn("Bench Press") to set(105.0, 1)),
+            workout(builtIn("Bench Press") to set(205.0, 1), bench to set(55.0, 1))
         )
         val results = StrengthRanks.results(DEFAULT_EXERCISES + bench, history, man)
         assertEquals(60.0, results.first { it.exercise.name == "Bench Press" }.score!!, 1e-9)
@@ -146,7 +170,7 @@ class StrengthRanksTest {
     fun anExerciseComparedWithAMainLiftCountsAsAMinorOne() {
         val smith = Exercise("smith", "Smith Machine Squat")
         val profile = man.copy(compareTo = mapOf("smith" to "squat"))
-        val history = listOf(workout(builtIn("Squat") to set(300.0, 1), smith to set(550.0, 1)))
+        val history = listOf(workout(builtIn("Squat") to set(255.0, 1), smith to set(550.0, 1)))
         val results = StrengthRanks.results(DEFAULT_EXERCISES + smith, history, profile)
         val compared = results.first { it.exercise.id == "smith" }
         assertTrue(compared.compared)

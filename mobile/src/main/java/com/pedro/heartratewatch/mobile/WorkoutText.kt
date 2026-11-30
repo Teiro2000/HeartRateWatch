@@ -44,15 +44,19 @@ object WorkoutText {
     /**
      * A short recap of the sets for the "last time" line: sets with the same weight and reps are
      * counted together and listed lightest first, e.g. `40lbs 1x12, 50lbs 2x12`. Empty sets are skipped.
+     * With a [barLb] left out of the log, each weight is followed by `(95lbs with bar)`.
      */
-    fun summarize(sets: List<LoggedSet>, unit: WeightUnit): String =
+    fun summarize(sets: List<LoggedSet>, unit: WeightUnit, barLb: Double = 0.0): String =
         sets.filter { it.hasData }
             .groupBy { it.weight to amount(it) }
             .entries
             .sortedBy { it.key.first ?: Double.NEGATIVE_INFINITY }
             .joinToString(", ") { (key, group) ->
                 val shape = "${group.size}x${key.second}"
-                key.first?.let { "${weightText(it, unit)} $shape" } ?: shape
+                key.first?.let { weight ->
+                    val total = if (barLb > 0) " (${weightText(weight + barLb, unit)} with bar)" else ""
+                    "${weightText(weight, unit)}$total $shape"
+                } ?: shape
             }
             .ifEmpty { "no sets logged" }
 

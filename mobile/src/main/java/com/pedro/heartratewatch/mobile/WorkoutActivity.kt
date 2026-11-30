@@ -738,7 +738,7 @@ private fun ExerciseCard(
                     when {
                         missingData -> Text("No data entered", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         !expanded && log.hasData -> Text(
-                            WorkoutText.summarize(log.sets, unit),
+                            WorkoutText.summarize(log.sets, unit, barLb(log.exerciseName)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -781,7 +781,7 @@ private fun ExerciseCardBody(
                 val (workout, previous) = lastTime
                 Column {
                     Text(
-                        "${formatDate(workout.startedAtMillis)}: ${WorkoutText.summarize(previous.sets, unit)}",
+                        "${formatDate(workout.startedAtMillis)}: ${WorkoutText.summarize(previous.sets, unit, barLb(log.exerciseName))}",
                         style = MaterialTheme.typography.bodySmall
                     )
                     previous.intensity?.let { intensity ->
@@ -804,7 +804,7 @@ private fun ExerciseCardBody(
                     }
                     val remove = { onChange(log.copy(sets = log.sets.filterNot { it.id == set.id })) }
                     if (log.timed) TimedSetRow(index, set, change, remove)
-                    else SetRow(index = index, set = set, unit = unit, onChange = change, onRemove = remove)
+                    else SetRow(index, set, unit, barLb(log.exerciseName), change, remove)
                 }
             }
 
@@ -875,7 +875,14 @@ private fun NoteField(value: String, label: String, onChange: (String) -> Unit) 
 }
 
 @Composable
-private fun SetRow(index: Int, set: LoggedSet, unit: WeightUnit, onChange: (LoggedSet) -> Unit, onRemove: () -> Unit) {
+private fun SetRow(
+    index: Int,
+    set: LoggedSet,
+    unit: WeightUnit,
+    barLb: Double,
+    onChange: (LoggedSet) -> Unit,
+    onRemove: () -> Unit
+) {
     // Local text (rather than deriving from the numbers) so half-typed values like "132." survive.
     // Keyed on the unit too, so switching lb/kg re-renders the stored weight in the new unit.
     var weightText by remember(set.id, unit) { mutableStateOf(set.weight?.let { formatWeight(unit.fromLb(it)) } ?: "") }
@@ -908,6 +915,15 @@ private fun SetRow(index: Int, set: LoggedSet, unit: WeightUnit, onChange: (Logg
             modifier = Modifier.weight(1f)
         )
         TextButton(onClick = onRemove) { Text("X") }
+    }
+    val weight = set.weight
+    if (barLb > 0 && weight != null) {
+        Text(
+            "(${withBarText(weight, barLb, unit)})",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 28.dp)
+        )
     }
 }
 
@@ -1423,7 +1439,7 @@ private fun HistoryDetailScreen(workout: WorkoutLog, number: Int, unit: WeightUn
                         }
                     }
                     log.sets.forEachIndexed { index, set ->
-                        Text("${index + 1}.  ${formatSet(set, unit)}")
+                        Text("${index + 1}.  ${formatSet(set, unit, barLb(log.exerciseName))}")
                     }
                     if (log.note.isNotBlank()) Text("Note: ${log.note}", style = MaterialTheme.typography.bodySmall)
                 }
@@ -1509,8 +1525,8 @@ private fun lastTimeFor(history: List<WorkoutLog>, exerciseId: String): Pair<Wor
             ?.let { workout to it }
     }
 
-internal fun formatSet(set: LoggedSet, unit: WeightUnit): String =
-    set.seconds?.let(::formatSeconds) ?: "${set.weight?.let { formatWeight(unit.fromLb(it)) + " " + unit.symbol } ?: "?"} x ${set.reps ?: "?"}"
+internal fun formatSet(set: LoggedSet, unit: WeightUnit, barLb: Double = 0.0): String =
+    set.seconds?.let(::formatSeconds) ?: "${set.weight?.let { formatLoad(it, barLb, unit) } ?: "?"} x ${set.reps ?: "?"}"
 
 /** Up to 2 decimals, no trailing zeros ("135", "132.5", "61.23") -- stored lb converted to kg
  * rarely lands on a clean number. */

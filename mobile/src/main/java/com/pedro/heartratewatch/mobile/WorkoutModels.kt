@@ -78,22 +78,20 @@ fun String.capitalizedWords(): String =
 
 /**
  * Total weight lifted in the calendar month containing [nowMillis], in lb: weight x reps summed over
- * every set. Sets without a weight or reps count for nothing, and assisted (negative) weights are
- * skipped since they aren't weight moved.
+ * every set, the bar included where it's left out of the log. Sets without a weight or reps count
+ * for nothing, and assisted (negative) weights are skipped since they aren't weight moved.
  */
 fun monthlyVolumeLb(history: List<WorkoutLog>, nowMillis: Long = System.currentTimeMillis()): Double {
     val month = java.time.YearMonth.from(java.time.Instant.ofEpochMilli(nowMillis).atZone(java.time.ZoneId.systemDefault()))
     return history
         .filter { java.time.YearMonth.from(java.time.Instant.ofEpochMilli(it.startedAtMillis).atZone(java.time.ZoneId.systemDefault())) == month }
-        .sumOf { workout ->
-            workout.exercises.sumOf { log ->
-                log.sets.sumOf { set ->
-                    val weight = set.weight ?: 0.0
-                    val reps = set.reps ?: 0
-                    if (weight > 0 && reps > 0) weight * reps else 0.0
-                }
-            }
-        }
+        .sumOf { workout -> workout.exercises.sumOf(::volumeLb) }
+}
+
+/** Weight moved in one exercise of a workout: (weight + any bar) x reps over its sets. */
+fun volumeLb(log: ExerciseLog): Double {
+    val bar = barLb(log.exerciseName)
+    return log.sets.filter { it.countsAsLifted(bar) }.sumOf { (it.weight!! + bar) * it.reps!! }
 }
 
 /** Exercises that no finished workout, template or workout in progress refers to. */
@@ -114,9 +112,8 @@ fun looksTimed(name: String): Boolean = Regex("""(?i)\b(planks?|dead hang|wall s
 
 /** Starting set of exercises, so the database isn't empty on first launch. */
 val DEFAULT_EXERCISES: List<Exercise> = listOf(
-    "Squat", "Deadlift", "Bench Press", "Overhead Press", "Barbell Row", "Chin-Up",
-    "Dip", "Leg Press", "Romanian Deadlift", "Lat Pulldown", "Incline Bench Press",
-    "Dumbbell Curl", "Triceps Pushdown", "Leg Extension", "Calf Raise", "Plank"
+    "Squat", "Deadlift", "Bench Press", "Chin-Up", "Dip", "Leg Press", "Lat Pulldown",
+    "Incline Bench Press", "Dumbbell Curl", "Leg Extension", "Plank"
 ).map {
     Exercise(id = "builtin_" + it.lowercase().replace(Regex("[^a-z0-9]+"), "_"), name = it, builtIn = true, timed = looksTimed(it))
 }

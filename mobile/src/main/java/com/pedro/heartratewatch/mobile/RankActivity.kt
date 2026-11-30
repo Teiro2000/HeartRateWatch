@@ -46,6 +46,7 @@ import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.floor
 
 /** Strength ranks: the overall one, each exercise's, and a rank calculator for any of them. */
@@ -224,7 +225,9 @@ private fun ColumnScope.RankList(data: RankData, onOpen: (String) -> Unit) {
         "Each exercise is ranked by your best set ever: its estimated one-rep max (sets over ${StrengthRanks.MAX_REPS} reps " +
             "count as ${StrengthRanks.MAX_REPS}) compared with your bodyweight, or for planks the time held. " +
             "Squat, bench and deadlift make up ${(StrengthRanks.MAIN_SHARE * 100).toInt()}% of your overall rank, " +
-            "everything else the rest. The standards are approximate, especially for machines.",
+            "everything else the rest. Type squat, bench and deadlift without the " +
+            "${formatWeight(data.unit.fromLb(BAR_LB))} ${data.unit.symbol} bar; it's added for you. " +
+            "The standards are approximate, especially for machines.",
         style = MaterialTheme.typography.bodySmall
     )
     StrengthRanks.RANKS.forEach { r ->
@@ -246,7 +249,7 @@ private fun LiftRow(result: LiftResult, data: RankData, onOpen: (String) -> Unit
             Column(modifier = Modifier.weight(1f)) {
                 Text(result.exercise.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    result.bestSet?.let { "Best: ${describe(it, result.standard, data.unit)}" }
+                    result.bestSet?.let { "Best: ${describe(it, result.standard, data.unit, barLb(result.exercise.name))}" }
                         ?: if (result.standard == null) "Tap to pick what to compare it with" else "Calculator",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -313,6 +316,7 @@ private fun ColumnScope.Calculator(data: RankData, result: LiftResult) {
     val exercise = result.exercise
     val standard = result.standard
     val unit = data.unit
+    val bar = barLb(exercise.name)
 
     result.rank?.let { rank ->
         Text(
@@ -324,7 +328,7 @@ private fun ColumnScope.Calculator(data: RankData, result: LiftResult) {
         )
         result.bestSet?.let {
             Text(
-                "From your best set: ${describe(it, standard, unit)}",
+                "From your best set: ${describe(it, standard, unit, bar)}",
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
@@ -390,10 +394,13 @@ private fun ColumnScope.Calculator(data: RankData, result: LiftResult) {
                 value = weightText,
                 onValueChange = { weightText = decimalText(it, allowNegative = standard.kind == LiftKind.BODYWEIGHT) },
                 label = {
-                    Text(
-                        (if (standard.kind == LiftKind.BODYWEIGHT) "Added weight" else if (standard.perDumbbell) "Per dumbbell" else "Weight") +
-                            " (${unit.symbol})"
-                    )
+                    val name = when {
+                        standard.kind == LiftKind.BODYWEIGHT -> "Added weight"
+                        standard.perDumbbell -> "Per dumbbell"
+                        bar > 0 -> "Without bar"
+                        else -> "Weight"
+                    }
+                    Text("$name (${unit.symbol})")
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -414,12 +421,17 @@ private fun ColumnScope.Calculator(data: RankData, result: LiftResult) {
         }
     }
 
-    val entered = LoggedSet(
+    val typed = LoggedSet(
         id = "calculator",
         weight = weightText.toDoubleOrNull()?.let(unit::toLb),
         reps = repsText.toIntOrNull(),
         seconds = secondsText.toIntOrNull()
     )
+    val typedLb = typed.weight
+    if (bar > 0 && !timed && typedLb != null) {
+        Text("(${withBarText(typedLb, bar, unit)})", style = MaterialTheme.typography.bodySmall)
+    }
+    val entered = typed.withBar(bar)
     val score = StrengthRanks.setScore(entered, standard, data.profile)
     if (score == null) {
         Text(if (timed) "Enter a time to see its rank." else "Enter a weight and reps to see its rank.")
@@ -437,7 +449,11 @@ private fun ColumnScope.Calculator(data: RankData, result: LiftResult) {
             StrengthRanks.oneRepMaxLb(entered, standard.kind, data.profile.bodyweightLb!!)?.let { max ->
                 Text(
                     "Estimated one-rep max: ${trimmed(unit.fromLb(max))} ${unit.symbol}" +
-                        if (standard.kind == LiftKind.BODYWEIGHT) " including bodyweight" else "",
+                        when {
+                            standard.kind == LiftKind.BODYWEIGHT -> " including bodyweight"
+                            bar > 0 -> " with bar"
+                            else -> ""
+                        },
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -450,6 +466,7 @@ private fun ColumnScope.Calculator(data: RankData, result: LiftResult) {
         when {
             timed -> "Time needed for each rank"
             standard.kind == LiftKind.BODYWEIGHT -> "Added weight needed for each rank"
+            bar > 0 -> "Weight needed for each rank (${unit.symbol}, with bar in parentheses)"
             else -> "Weight needed for each rank (${unit.symbol}${if (standard.perDumbbell) " per dumbbell" else ""})"
         },
         style = MaterialTheme.typography.titleMedium
@@ -463,8 +480,10 @@ private fun ColumnScope.Calculator(data: RankData, result: LiftResult) {
         } else {
             fun needed(count: Int): String {
                 val lb = StrengthRanks.weightFor(rank, standard, data.profile, count) ?: return "--"
-                // Rounded up to the next half unit, so lifting what's shown really does earn it.
-                val value = ceil(unit.fromLb(lb) * 2 - 1e-6) / 2
+                // Rounded up to the next half unit, so lifting what's shown really does earn it. With a
+                // bar, that's the weight to log (never below an empty bar), then the total.
+                val value = ceil(unit.fromLb(if (bar > 0) max(0.0, lb - bar) else lb) * 2 - 1e-6) / 2
+                if (bar > 0) return "${trimmed(value)}\n(${trimmed(value + unit.fromLb(bar))})"
                 return if (standard.kind == LiftKind.BODYWEIGHT && value > 0) "+${trimmed(value)}" else trimmed(value)
             }
             TableRow(rank.name, needed(1), if (reps > 1) needed(reps) else "", rank)
@@ -481,10 +500,10 @@ private fun TableRow(first: String, second: String, third: String, rank: Rank? =
     }
 }
 
-private fun describe(set: LoggedSet, standard: Standard?, unit: WeightUnit): String = when {
+private fun describe(set: LoggedSet, standard: Standard?, unit: WeightUnit, barLb: Double): String = when {
     standard?.kind == LiftKind.TIME -> set.seconds?.let(::formatSeconds) ?: "?"
     standard?.kind == LiftKind.BODYWEIGHT && (set.weight ?: 0.0) == 0.0 -> "bodyweight x ${set.reps}"
-    else -> formatSet(set, unit)
+    else -> formatSet(set, unit, barLb)
 }
 
 private fun trimmed(value: Double): String = String.format(Locale.US, "%.1f", value).removeSuffix(".0")
