@@ -28,10 +28,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.ThemePreferenceRepository
 
 // Pip-Boy inspired: green phosphor CRT, monospace text. Red is kept for error/danger since it
-// reads universally even against an otherwise monochrome-green scheme -- same reasoning as the
-// watch tile's permanent Start/Stop bar colors. Dark is literal black, not a dark-green tint --
-// tested that tint in practice and it read as "light green on dark green" rather than the
-// intended "light green on black".
+// reads universally even against an otherwise monochrome-green scheme. Dark is literal black, not
+// a dark-green tint -- tested that tint in practice and it read as "light green on dark green"
+// rather than the intended "light green on black".
 private val PipBoyGreen = Color(0xFF4FFF8A)
 private val PipBoyGreenDim = Color(0xFF2F8F57)
 private val PipBoyBlack = Color(0xFF000000)

@@ -50,8 +50,6 @@ android {
 }
 
 dependencies {
-    implementation(project(":shared"))
-
     implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
@@ -59,13 +57,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core-ktx:1.15.0")
-
-    // Wear OS Data Layer (talking to the watch module)
-    implementation("com.google.android.gms:play-services-wearable:20.0.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
-
-    // Reads the numbers off a photographed nutrition label, on the phone itself.
-    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     implementation("androidx.datastore:datastore-preferences:1.1.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")

@@ -12,12 +12,8 @@ import kotlinx.coroutines.runBlocking
 private val Context.themePreferenceDataStore by preferencesDataStore(name = "theme_preference")
 
 /**
- * Phone-only "use a light theme instead of the default Pip-Boy dark theme" toggle -- deliberately
- * local, not part of TrainingSettings, since the watch app and tile always stay dark: there's no
- * "light Pip-Boy" equivalent for them, and a watch face is usually glanced at rather than read at
- * length, where a bright white screen would be worse, not better. Its own separate DataStore
- * (rather than folding into SettingsRepository) also means flipping it can write through
- * immediately without racing the Settings screen's own draft/Save cycle -- see PipBoyTheme.
+ * The "use a light theme instead of the default Pip-Boy dark theme" toggle. Its own separate
+ * DataStore, so flipping it writes through immediately -- see PipBoyTheme.
  */
 class ThemePreferenceRepository(private val context: Context) {
 
