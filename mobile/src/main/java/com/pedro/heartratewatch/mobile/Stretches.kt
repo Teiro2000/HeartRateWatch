@@ -56,7 +56,7 @@ object Stretches {
             move("wall_angels", "Wall angels", this, 60, "Back, head and hips against a wall. Slide your arms up and down in a W-to-Y shape without letting your lower back arch away."),
             move("clasped_opener", "Clasped-hands opener", this, 30, "Clasp your hands behind your back, draw your shoulders back and down, and lift your hands a little. Keep your ribs down."),
             move("wall_chest", "One-arm wall stretch", this, 30, "Place one palm on a wall behind you at shoulder height and slowly turn your body away from it.", perSide = true),
-            move("upper_trap", "Neck side stretch", this, 25, "Sit tall and let one ear drop towards that shoulder. Keep the other shoulder heavy. No pulling hard.", perSide = true)
+            move("upper_trap", "Neck side stretch", this, 25, "Sit tall and let one ear drop towards that shoulder. Keep the other shoulder heavy.", perSide = true)
         )
     } + with(StretchArea.BACK) {
         listOf(
@@ -69,7 +69,7 @@ object Stretches {
     } + with(StretchArea.CORE) {
         listOf(
             move("dead_bug", "Dead bug", this, 60, "On your back, arms up, knees bent over hips. Lower the opposite arm and leg while your lower back stays in contact with the floor, then switch."),
-            move("side_plank", "Side plank (knees or feet)", this, 20, "Prop on one forearm, body in a straight line from head to knees or feet. Stop the side if your form goes.", perSide = true),
+            move("side_plank", "Side plank (knees or feet)", this, 20, "Prop on one forearm, body in a straight line from head to knees or feet.", perSide = true),
             move("glute_bridge", "Glute bridge", this, 45, "On your back, knees bent. Squeeze your glutes and lift your hips until your body is straight from knees to shoulders. Hold or repeat slowly."),
             move("pelvic_tilt", "Pelvic tilts", this, 45, "On your back, knees bent, gently flatten your lower back into the floor, then release. Slow and small."),
             move("front_plank_easy", "Easy front plank", this, 30, "On forearms and knees or toes, brace your stomach and keep a straight line. Breathe throughout.")

@@ -184,6 +184,10 @@ private fun StretchScreen() {
                         // The drawing shows where each breath goes, and lights up the side in turn while timing.
                         if (stretch.id == CurveWork.BREATHING_ID && (state.curve.isSet || current != null)) {
                             CurveDiagram(state.curve, highlight = current?.phase?.breath, height = 220.dp)
+                        } else {
+                            StretchPictures.of(stretch, state.curve)?.let {
+                                StretchPictureView(it, stretch.name, bothSides = stretch.perSide)
+                            }
                         }
                         if (current != null) {
                             Text(
@@ -209,16 +213,9 @@ private fun StretchScreen() {
             if (routine.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { running = null; timer = null; scope.launch { repository.shuffle(today) } },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
                 ) { Text("Different stretches") }
             }
-            Text(
-                "These aren't a treatment plan for scoliosis, and the app can't check your form: a physiotherapist can " +
-                    "tailor exercises to your curve. The curve work follows only the sides you entered. Move gently, and stop " +
-                    "if anything hurts or you feel dizzy.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
         }
     }
 }

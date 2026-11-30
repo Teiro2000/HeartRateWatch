@@ -100,7 +100,7 @@ object CurveWork {
         perSide = false,
         how = "Sit or stand tall. Breathe in through your nose: ${inhaleCue(curve).replaceFirstChar { it.lowercase() }}, " +
             "without lifting your shoulders. Breathe out slowly: ${exhaleCue(curve).replaceFirstChar { it.lowercase() }}, " +
-            "keeping your height. Stop if you feel dizzy.",
+            "keeping your height.",
         breaths = BREATHS,
         inhaleCue = inhaleCue(curve),
         exhaleCue = exhaleCue(curve)
@@ -132,7 +132,7 @@ object CurveWork {
                 Stretch(
                     "curve_side_plank", "Side plank, ${side.word} side down", StretchArea.CURVE, 20, false,
                     "Lie on your ${side.word} side, propped on your ${side.word} forearm, knees bent. Lift your hips until you " +
-                        "are straight from knees to shoulders. Hold while breathing, and stop if your form goes."
+                        "are straight from knees to shoulders. Hold while breathing."
                 )
             )
         }

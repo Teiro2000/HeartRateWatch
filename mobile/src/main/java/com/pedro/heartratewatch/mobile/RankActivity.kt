@@ -226,8 +226,7 @@ private fun ColumnScope.RankList(data: RankData, onOpen: (String) -> Unit) {
             "count as ${StrengthRanks.MAX_REPS}) compared with your bodyweight, or for planks the time held. " +
             "Squat, bench and deadlift make up ${(StrengthRanks.MAIN_SHARE * 100).toInt()}% of your overall rank, " +
             "everything else the rest. Type squat, bench and deadlift without the " +
-            "${formatWeight(data.unit.fromLb(BAR_LB))} ${data.unit.symbol} bar; it's added for you. " +
-            "The standards are approximate, especially for machines.",
+            "${formatWeight(data.unit.fromLb(BAR_LB))} ${data.unit.symbol} bar; it's added for you.",
         style = MaterialTheme.typography.bodySmall
     )
     StrengthRanks.RANKS.forEach { r ->

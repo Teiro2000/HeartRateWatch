@@ -83,14 +83,8 @@ private fun CurveSetting(saved: Curve, repository: StretchRepository) {
     val scope = rememberCoroutineScope()
     // What's picked is previewed on the drawing, and only takes effect once saved.
     var draft by remember(saved) { mutableStateOf(saved) }
-    var confirm by remember { mutableStateOf(false) }
 
     Text("My curve", style = MaterialTheme.typography.titleMedium)
-    Text(
-        "Enter this only as a doctor or physiotherapist described it, as your own left and right. " +
-            "Working the wrong side could make a curve worse. Leave it on None if you're not sure.",
-        style = MaterialTheme.typography.bodySmall
-    )
     CurveDiagram(draft)
     SideChoice("Upper back bulges to", draft.upper) { draft = draft.copy(upper = it) }
     SideChoice("Lower back bulges to", draft.lower) { draft = draft.copy(lower = it) }
@@ -100,31 +94,10 @@ private fun CurveSetting(saved: Curve, repository: StretchRepository) {
         Text("Breathe out: ${after(CurveWork.exhaleCue(draft))}.", style = MaterialTheme.typography.bodyMedium)
     }
     Button(
-        // Clearing a curve needs no second thought; entering one does.
-        onClick = { if (draft.isSet) confirm = true else scope.launch { repository.setCurve(draft) } },
+        onClick = { scope.launch { repository.setCurve(draft) } },
         enabled = draft != saved,
         modifier = Modifier.fillMaxWidth()
     ) { Text(if (draft != saved) "Save curve" else "Saved") }
-
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Check your sides") },
-            text = {
-                Text(
-                    "${draft.describe()}\n\nThose are your own left and right, as a doctor or physiotherapist told you? " +
-                        "Your daily breathing and strengthening will follow them."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    scope.launch { repository.setCurve(draft) }
-                }) { Text("Yes, save") }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
-        )
-    }
 }
 
 /** Left, none or right for one half of the back. */
