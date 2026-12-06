@@ -1,6 +1,7 @@
 package com.pedro.heartratewatch.mobile
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,7 +55,11 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -325,7 +330,7 @@ private fun WorkoutApp(repository: WorkoutRepository) {
                             id = WorkoutRepository.newId(),
                             startedAtMillis = System.currentTimeMillis(),
                             templateName = template?.name ?: "Workout",
-                            exercises = chosen.map { ExerciseLog(WorkoutRepository.newId(), it.id, it.name) },
+                            exercises = chosen.map { ExerciseLog(WorkoutRepository.newId(), it.id, it.name, timed = it.timed) },
                             templateId = template?.id
                         )
                         screen = Screen.Active
@@ -343,7 +348,7 @@ private fun WorkoutApp(repository: WorkoutRepository) {
                             exercises = exercises,
                             unit = unit,
                             onChange = { active = it },
-                            onCreateExercise = { name -> repository.addExercise(name) },
+                            onCreateExercise = { name, timed -> repository.addExercise(name, timed) },
                             onFinish = {
                                 scope.launch {
                                     repository.finish(workout)
@@ -376,7 +381,7 @@ private fun WorkoutApp(repository: WorkoutRepository) {
                 is Screen.TemplateEdit -> TemplateEditScreen(
                     existing = templates.firstOrNull { it.id == current.id },
                     exercises = exercises,
-                    onCreateExercise = { name -> repository.addExercise(name) },
+                    onCreateExercise = { name, timed -> repository.addExercise(name, timed) },
                     onSave = { template ->
                         scope.launch {
                             repository.saveTemplate(template)
@@ -393,7 +398,7 @@ private fun WorkoutApp(repository: WorkoutRepository) {
 
                 Screen.Exercises -> ExercisesScreen(
                     exercises = exercises,
-                    onAdd = { name -> scope.launch { repository.addExercise(name) } },
+                    onAdd = { name, timed -> scope.launch { repository.addExercise(name, timed) } },
                     onDelete = { scope.launch { repository.deleteExercise(it.id) } },
                     unused = unusedExercises(exercises, history, templates, active),
                     onDeleteUnused = { ids -> scope.launch { repository.deleteExercises(ids) } },
@@ -440,7 +445,7 @@ private fun WorkoutApp(repository: WorkoutRepository) {
 
 // ---------------------------------------------------------------- menu
 
-/** Goes back to the Run/Workout picker (saving the in-progress workout first) -- set by WorkoutApp. */
+/** Goes back to the main menu (saving the in-progress workout first) -- set by WorkoutApp. */
 private val LocalGoToMainMenu = compositionLocalOf<() -> Unit> { {} }
 
 /** One screen up (what the system back button does); null on the workout menu itself. */
@@ -566,7 +571,7 @@ private fun ActiveWorkoutScreen(
     exercises: List<Exercise>,
     unit: WeightUnit,
     onChange: (WorkoutLog) -> Unit,
-    onCreateExercise: suspend (String) -> Exercise,
+    onCreateExercise: suspend (String, Boolean) -> Exercise,
     onFinish: () -> Unit,
     onDiscard: () -> Unit
 ) {
@@ -658,7 +663,7 @@ private fun ActiveWorkoutScreen(
             exercises = exercises,
             onCreate = onCreateExercise,
             onPick = { picked ->
-                val added = ExerciseLog(WorkoutRepository.newId(), picked.id, picked.name)
+                val added = ExerciseLog(WorkoutRepository.newId(), picked.id, picked.name, timed = picked.timed)
                 onChange(workout.copy(exercises = workout.exercises + added))
                 showPicker = false
             },
@@ -672,7 +677,7 @@ private fun ActiveWorkoutScreen(
             text = {
                 Text(
                     "Data wasn't entered for " + names.joinToString(", ") +
-                        ". Add a set with weight or reps to each one (or remove it) before finishing the workout."
+                        ". Add a set with weight, reps or time to each one (or remove it) before finishing the workout."
                 )
             },
             confirmButton = { TextButton(onClick = { emptyNames = null }) { Text("OK") } }
@@ -733,7 +738,7 @@ private fun ExerciseCard(
                     when {
                         missingData -> Text("No data entered", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         !expanded && log.hasData -> Text(
-                            WorkoutText.summarize(log.sets, unit),
+                            WorkoutText.summarize(log.sets, unit, barLb(log.exerciseName)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -767,7 +772,7 @@ private fun ExerciseCardBody(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (missingData) {
                 Text(
-                    "Data wasn't entered for this exercise. Add a set with weight or reps, or remove it.",
+                    "Data wasn't entered for this exercise. Add a set with weight, reps or time, or remove it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -776,7 +781,7 @@ private fun ExerciseCardBody(
                 val (workout, previous) = lastTime
                 Column {
                     Text(
-                        "${formatDate(workout.startedAtMillis)}: ${WorkoutText.summarize(previous.sets, unit)}",
+                        "${formatDate(workout.startedAtMillis)}: ${WorkoutText.summarize(previous.sets, unit, barLb(log.exerciseName))}",
                         style = MaterialTheme.typography.bodySmall
                     )
                     previous.intensity?.let { intensity ->
@@ -792,15 +797,15 @@ private fun ExerciseCardBody(
             }
 
             log.sets.forEachIndexed { index, set ->
-                SetRow(
-                    index = index,
-                    set = set,
-                    unit = unit,
-                    onChange = { changed ->
+                // Keyed, so a row's typed text and timer stay with its set when one above is removed.
+                key(set.id) {
+                    val change = { changed: LoggedSet ->
                         onChange(log.copy(sets = log.sets.map { if (it.id == set.id) changed else it }))
-                    },
-                    onRemove = { onChange(log.copy(sets = log.sets.filterNot { it.id == set.id })) }
-                )
+                    }
+                    val remove = { onChange(log.copy(sets = log.sets.filterNot { it.id == set.id })) }
+                    if (log.timed) TimedSetRow(index, set, change, remove)
+                    else SetRow(index, set, unit, barLb(log.exerciseName), change, remove)
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -815,7 +820,9 @@ private fun ExerciseCardBody(
                     enabled = repeatFrom != null,
                     onClick = {
                         repeatFrom?.let {
-                            onChange(log.copy(sets = log.sets + LoggedSet(WorkoutRepository.newId(), it.weight, it.reps)))
+                            val copy = if (log.timed) LoggedSet(WorkoutRepository.newId(), seconds = it.seconds)
+                            else LoggedSet(WorkoutRepository.newId(), it.weight, it.reps)
+                            onChange(log.copy(sets = log.sets + copy))
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -868,7 +875,14 @@ private fun NoteField(value: String, label: String, onChange: (String) -> Unit) 
 }
 
 @Composable
-private fun SetRow(index: Int, set: LoggedSet, unit: WeightUnit, onChange: (LoggedSet) -> Unit, onRemove: () -> Unit) {
+private fun SetRow(
+    index: Int,
+    set: LoggedSet,
+    unit: WeightUnit,
+    barLb: Double,
+    onChange: (LoggedSet) -> Unit,
+    onRemove: () -> Unit
+) {
     // Local text (rather than deriving from the numbers) so half-typed values like "132." survive.
     // Keyed on the unit too, so switching lb/kg re-renders the stored weight in the new unit.
     var weightText by remember(set.id, unit) { mutableStateOf(set.weight?.let { formatWeight(unit.fromLb(it)) } ?: "") }
@@ -901,6 +915,81 @@ private fun SetRow(index: Int, set: LoggedSet, unit: WeightUnit, onChange: (Logg
             modifier = Modifier.weight(1f)
         )
         TextButton(onClick = onRemove) { Text("X") }
+    }
+    val weight = set.weight
+    if (barLb > 0 && weight != null) {
+        Text(
+            "(${withBarText(weight, barLb, unit)})",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 28.dp)
+        )
+    }
+}
+
+/** The set being timed, if any. Kept outside the screen, so closing its card or turning the phone doesn't lose it. */
+private object SetTimer {
+    var setId by mutableStateOf<String?>(null)
+    var startedAt = 0L
+
+    fun elapsedSeconds(): Int = ((SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()
+}
+
+/** A set of a timed exercise: type the seconds, or start the stopwatch and stop it when you drop. */
+@Composable
+private fun TimedSetRow(index: Int, set: LoggedSet, onChange: (LoggedSet) -> Unit, onRemove: () -> Unit) {
+    var secondsText by remember(set.id) { mutableStateOf(set.seconds?.toString() ?: "") }
+    val running = SetTimer.setId == set.id
+    var elapsed by remember(set.id) { mutableStateOf(0) }
+    LaunchedEffect(running) {
+        while (running) {
+            elapsed = SetTimer.elapsedSeconds()
+            delay(200)
+        }
+    }
+    val view = LocalView.current
+    DisposableEffect(running) {
+        if (running) view.keepScreenOn = true
+        onDispose { if (running) view.keepScreenOn = false }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("${index + 1}", modifier = Modifier.width(20.dp))
+        if (running) {
+            Text(
+                formatSeconds(elapsed),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            Button(onClick = {
+                val held = SetTimer.elapsedSeconds()
+                SetTimer.setId = null
+                secondsText = held.toString()
+                onChange(set.copy(seconds = held))
+            }) { Text("Stop") }
+        } else {
+            OutlinedTextField(
+                value = secondsText,
+                onValueChange = { typed ->
+                    val filtered = typed.filter { it.isDigit() }.take(5)
+                    secondsText = filtered
+                    onChange(set.copy(seconds = filtered.toIntOrNull()))
+                },
+                label = { Text("Seconds" + (set.seconds?.let { "  (${formatSeconds(it)})" } ?: "")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(onClick = {
+                SetTimer.startedAt = SystemClock.elapsedRealtime()
+                elapsed = 0
+                SetTimer.setId = set.id
+            }) { Text("Time it") }
+        }
+        TextButton(onClick = {
+            if (running) SetTimer.setId = null
+            onRemove()
+        }) { Text("X") }
     }
 }
 
@@ -1039,7 +1128,7 @@ private fun TemplatesScreen(
 private fun TemplateEditScreen(
     existing: WorkoutTemplate?,
     exercises: List<Exercise>,
-    onCreateExercise: suspend (String) -> Exercise,
+    onCreateExercise: suspend (String, Boolean) -> Exercise,
     onSave: (WorkoutTemplate) -> Unit,
     onDelete: (WorkoutTemplate) -> Unit
 ) {
@@ -1126,13 +1215,17 @@ private fun TemplateEditScreen(
 @Composable
 private fun ExercisesScreen(
     exercises: List<Exercise>,
-    onAdd: (String) -> Unit,
+    onAdd: (String, Boolean) -> Unit,
     onDelete: (Exercise) -> Unit,
     unused: List<Exercise>,
     onDeleteUnused: (Set<String>) -> Unit,
     onRestoreDefaults: () -> Unit
 ) {
     var newName by remember { mutableStateOf("") }
+    // Null until ticked or unticked by hand; until then the name decides ("plank" starts out time-based).
+    var timedChoice by remember { mutableStateOf<Boolean?>(null) }
+    val newIsTimed = timedChoice ?: looksTimed(newName)
+    val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Exercise?>(null) }
     var confirmDeleteUnused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1147,8 +1240,15 @@ private fun ExercisesScreen(
             )
             Button(
                 enabled = newName.isNotBlank(),
-                onClick = { onAdd(newName); newName = "" }
+                onClick = { onAdd(newName, newIsTimed); newName = ""; timedChoice = null }
             ) { Text("Add") }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable { timedChoice = !newIsTimed }
+        ) {
+            Checkbox(checked = newIsTimed, onCheckedChange = { timedChoice = it })
+            Text("Time-based, like a plank (seconds instead of weight and reps)", style = MaterialTheme.typography.bodySmall)
         }
         OutlinedButton(onClick = onRestoreDefaults, modifier = Modifier.fillMaxWidth()) {
             Text("Restore default exercises")
@@ -1161,7 +1261,8 @@ private fun ExercisesScreen(
         LazyColumn {
             items(exercises.sortedBy { it.name.lowercase() }, key = { it.id }) { exercise ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(exercise.name, modifier = Modifier.weight(1f))
+                    Text(exercise.name + if (exercise.timed) "  (time)" else "", modifier = Modifier.weight(1f))
+                    TextButton(onClick = { context.startActivity(RankActivity.intent(context, exercise.id)) }) { Text("Rank") }
                     TextButton(onClick = { pendingDelete = exercise }) { Text("Delete") }
                 }
                 HorizontalDivider()
@@ -1192,7 +1293,7 @@ private fun ExercisesScreen(
 @Composable
 private fun ExercisePickerDialog(
     exercises: List<Exercise>,
-    onCreate: suspend (String) -> Exercise,
+    onCreate: suspend (String, Boolean) -> Exercise,
     onPick: (Exercise) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1217,10 +1318,16 @@ private fun ExercisePickerDialog(
                 LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                     if (canCreate) {
                         item {
-                            TextButton(
-                                onClick = { scope.launch { onPick(onCreate(query)) } },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Create \"${query.trim()}\"") }
+                            // The likelier kind first, going by the name.
+                            val likely = looksTimed(query)
+                            Column {
+                                listOf(likely, !likely).forEach { timed ->
+                                    TextButton(
+                                        onClick = { scope.launch { onPick(onCreate(query, timed)) } },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Create \"${query.trim()}\"" + if (timed) " (time-based)" else " (weight and reps)") }
+                                }
+                            }
                         }
                     }
                     items(matches, key = { it.id }) { exercise ->
@@ -1273,7 +1380,7 @@ private fun HistoryScreen(
                         Text(workoutHeading(workout, numbers.getValue(workout.id)), style = MaterialTheme.typography.titleMedium)
                         Text(formatDateTime(workout.startedAtMillis), style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "${workout.exercises.size} exercises, ${workout.exercises.sumOf { it.sets.size }} sets  |  ${Progression.workoutXp(workout)} XP",
+                            "${workout.exercises.size} exercises, ${workout.exercises.sumOf { it.sets.size }} sets",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -1307,8 +1414,6 @@ private fun HistoryDetailScreen(workout: WorkoutLog, number: Int, unit: WeightUn
             Column {
                 ScreenTitle(workoutHeading(workout, number))
                 Text(formatDateTime(workout.startedAtMillis), style = MaterialTheme.typography.bodySmall)
-                // The session is worth 100 XP on its own; each exercise below adds its own.
-                Text("${Progression.workoutXp(workout)} XP in total (100 for the session)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 if (workout.note.isNotBlank()) {
                     Text("Notes: ${workout.note}", style = MaterialTheme.typography.bodySmall)
                 }
@@ -1332,10 +1437,9 @@ private fun HistoryDetailScreen(workout: WorkoutLog, number: Int, unit: WeightUn
                             Box(modifier = Modifier.size(14.dp).background(intensity.color(), CircleShape))
                             Text(intensity.label, style = MaterialTheme.typography.labelSmall)
                         }
-                        Text("+${Progression.exerciseXp(log)} XP", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
                     log.sets.forEachIndexed { index, set ->
-                        Text("${index + 1}.  ${formatSet(set, unit)}")
+                        Text("${index + 1}.  ${formatSet(set, unit, barLb(log.exerciseName))}")
                     }
                     if (log.note.isNotBlank()) Text("Note: ${log.note}", style = MaterialTheme.typography.bodySmall)
                 }
@@ -1416,13 +1520,13 @@ private fun lastTimeFor(history: List<WorkoutLog>, exerciseId: String): Pair<Wor
         workout.exercises
             .firstOrNull { log ->
                 log.exerciseId == exerciseId &&
-                    (log.sets.any { it.weight != null || it.reps != null } || log.note.isNotBlank())
+                    (log.hasData || log.note.isNotBlank())
             }
             ?.let { workout to it }
     }
 
-internal fun formatSet(set: LoggedSet, unit: WeightUnit): String =
-    "${set.weight?.let { formatWeight(unit.fromLb(it)) + " " + unit.symbol } ?: "?"} x ${set.reps ?: "?"}"
+internal fun formatSet(set: LoggedSet, unit: WeightUnit, barLb: Double = 0.0): String =
+    set.seconds?.let(::formatSeconds) ?: "${set.weight?.let { formatLoad(it, barLb, unit) } ?: "?"} x ${set.reps ?: "?"}"
 
 /** Up to 2 decimals, no trailing zeros ("135", "132.5", "61.23") -- stored lb converted to kg
  * rarely lands on a clean number. */

@@ -20,18 +20,18 @@ object WorkoutText {
     }
 
     internal fun exerciseLine(log: ExerciseLog, unit: WeightUnit): String {
-        val groups = mutableListOf<Triple<Int, Double?, Int?>>()   // count, weight (lb), reps
+        val groups = mutableListOf<Pair<LoggedSet, Int>>()   // a set, and how many like it in a row
         for (set in log.sets) {
             val last = groups.lastOrNull()
-            if (last != null && last.second == set.weight && last.third == set.reps) {
-                groups[groups.lastIndex] = last.copy(first = last.first + 1)
+            if (last != null && last.first.copy(id = set.id) == set) {
+                groups[groups.lastIndex] = last.copy(second = last.second + 1)
             } else {
-                groups += Triple(1, set.weight, set.reps)
+                groups += set to 1
             }
         }
-        val sets = groups.joinToString(" ") { (count, weight, reps) ->
-            val shape = "$count*${reps ?: "?"}"
-            if (weight == null) shape else "$shape ${weightText(weight, unit)}"
+        val sets = groups.joinToString(" ") { (set, count) ->
+            val shape = "$count*${amount(set)}"
+            set.weight?.let { "$shape ${weightText(it, unit)}" } ?: shape
         }
         val note = commentOf(log)
         return buildString {
@@ -44,17 +44,24 @@ object WorkoutText {
     /**
      * A short recap of the sets for the "last time" line: sets with the same weight and reps are
      * counted together and listed lightest first, e.g. `40lbs 1x12, 50lbs 2x12`. Empty sets are skipped.
+     * With a [barLb] left out of the log, each weight is followed by `(95lbs with bar)`.
      */
-    fun summarize(sets: List<LoggedSet>, unit: WeightUnit): String =
-        sets.filter { it.weight != null || it.reps != null }
-            .groupBy { it.weight to it.reps }
+    fun summarize(sets: List<LoggedSet>, unit: WeightUnit, barLb: Double = 0.0): String =
+        sets.filter { it.hasData }
+            .groupBy { it.weight to amount(it) }
             .entries
             .sortedBy { it.key.first ?: Double.NEGATIVE_INFINITY }
             .joinToString(", ") { (key, group) ->
-                val shape = "${group.size}x${key.second ?: "?"}"
-                if (key.first == null) shape else "${weightText(key.first!!, unit)} $shape"
+                val shape = "${group.size}x${key.second}"
+                key.first?.let { weight ->
+                    val total = if (barLb > 0) " (${weightText(weight + barLb, unit)} with bar)" else ""
+                    "${weightText(weight, unit)}$total $shape"
+                } ?: shape
             }
             .ifEmpty { "no sets logged" }
+
+    /** What was done in a set: the time it was held, or its reps. */
+    private fun amount(set: LoggedSet): String = set.seconds?.let(::formatSeconds) ?: set.reps?.toString() ?: "?"
 
     private fun weightText(weightLb: Double, unit: WeightUnit): String =
         String.format(Locale.US, "%.2f", unit.fromLb(weightLb)).trimEnd('0').trimEnd('.') +

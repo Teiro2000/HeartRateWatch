@@ -28,10 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
-import com.pedro.heartratewatch.shared.ActivityType
-import com.pedro.heartratewatch.shared.DistanceUnit
-import com.pedro.heartratewatch.shared.TrainingSettings
-import com.pedro.heartratewatch.shared.formatDistance
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -39,7 +35,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** A look back at a week of cardio and workouts, with last week beside it for comparison. */
+/** A look back at a week of stretches and workouts, with last week beside it for comparison. */
 class WeeklyRecapActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,21 +47,22 @@ class WeeklyRecapActivity : ComponentActivity() {
 private fun WeeklyRecapScreen() {
     val context = LocalContext.current
     val app = context.applicationContext
-    val runs by remember { RunHistoryRepository(app).historyFlow }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val stretches by remember { StretchRepository(app).stateFlow }.collectAsStateWithLifecycle(initialValue = StretchState())
     val workouts by remember { WorkoutRepository(app).historyFlow }.collectAsStateWithLifecycle(initialValue = emptyList())
     val records by remember { RecordsRepository(app).eventsFlow }.collectAsStateWithLifecycle(initialValue = emptyList())
     val weightUnit by remember { WorkoutRepository(app).weightUnitFlow }.collectAsStateWithLifecycle(initialValue = WeightUnit.LB)
-    val settings by remember { SettingsRepository(app).settingsFlow }.collectAsStateWithLifecycle(initialValue = TrainingSettings())
-    val displayOverride by remember { DisplayDistanceUnitRepository(app).overrideFlow }.collectAsStateWithLifecycle(initialValue = null)
-    val distanceUnit = displayOverride ?: settings.distanceUnit
     val back = rememberSystemBack()
 
     val thisMonday = remember { WeeklyRecap.mondayOf(LocalDate.now()) }
     var weeksBack by remember { mutableIntStateOf(0) }
     val weekStart = thisMonday.minusWeeks(weeksBack.toLong())
-    val week = remember(runs, workouts, records, weekStart) { WeeklyRecap.summarize(runs, workouts, records, weekStart) }
-    val previous = remember(runs, workouts, records, weekStart) { WeeklyRecap.summarize(runs, workouts, records, weekStart.minusWeeks(1)) }
-    val trend = remember(runs, weekStart) { WeeklyRecap.heartRateTrend(runs, weekStart) }
+    val stretched = stretches.completedDays
+    val week = remember(stretched, workouts, records, weekStart) {
+        WeeklyRecap.summarize(stretched, workouts, records, weekStart)
+    }
+    val previous = remember(stretched, workouts, records, weekStart) {
+        WeeklyRecap.summarize(stretched, workouts, records, weekStart.minusWeeks(1))
+    }
     val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
     Scaffold { innerPadding ->
@@ -109,20 +106,7 @@ private fun WeeklyRecapScreen() {
 
             RecapCard("Overview") {
                 RecapLine("Active days", "${week.activeDays} of 7", deltaInt(week.activeDays, previous.activeDays, ""))
-                RecapLine("XP earned", "${week.xp}", deltaInt(week.xp, previous.xp, " XP"))
-            }
-
-            RecapCard("Cardio") {
-                RecapLine("Sessions", "${week.cardioSessions}", deltaInt(week.cardioSessions, previous.cardioSessions, ""))
-                RecapLine(
-                    "Distance",
-                    formatDistance(week.cardioMeters.toFloat(), distanceUnit),
-                    deltaDistance(week.cardioMeters, previous.cardioMeters, distanceUnit)
-                )
-                RecapLine("Time moving", hoursMinutes(week.cardioMinutes), deltaInt(week.cardioMinutes, previous.cardioMinutes, " min"))
-                ACTIVITY_ORDER.filter { week.cardioMetersByActivity.getValue(it) > 0 }.forEach { type ->
-                    RecapLine("  ${type.displayName()}", formatDistance(week.cardioMetersByActivity.getValue(type).toFloat(), distanceUnit), null)
-                }
+                RecapLine("Days stretched", "${week.stretchDays} of 7", deltaInt(week.stretchDays, previous.stretchDays, ""))
             }
 
             RecapCard("Workouts") {
@@ -139,26 +123,13 @@ private fun WeeklyRecapScreen() {
                 )
             }
 
-            RecapCard("Heart rate") {
-                if (week.avgBpm == null) {
-                    Text("No heart rate readings this week.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    RecapLine("Average", "${week.avgBpm} bpm", previous.avgBpm?.let { deltaInt(week.avgBpm, it, " bpm") })
-                }
-                val points = trend.filter { it.second != null }
-                if (points.size >= 2) {
-                    val zone = remember { java.time.ZoneId.systemDefault() }
-                    LineChart(
-                        xMillis = points.map { it.first.atStartOfDay(zone).toInstant().toEpochMilli() },
-                        series = listOf(LineSeries(MaterialTheme.colorScheme.primary, points.map { it.second!!.toDouble() }, points.map { false })),
-                        selected = null,
-                        onSelect = {},
-                        xLabel = { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().format(DateTimeFormatter.ofPattern("MMM d")) },
-                        yLabel = { "${it.roundToInt()}" }
+            if (week.holdSeconds > 0 || previous.holdSeconds > 0) {
+                RecapCard("Planks and holds") {
+                    RecapLine(
+                        "Time held",
+                        formatSeconds(week.holdSeconds),
+                        deltaInt(week.holdSeconds, previous.holdSeconds, " s")
                     )
-                    Text("Average heart rate per week, last 8 weeks.", style = MaterialTheme.typography.labelSmall)
-                } else {
-                    Text("Do a few weeks of sessions with the watch to see a trend.", style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -209,13 +180,5 @@ private fun deltaInt(now: Int, before: Int, suffix: String): Delta? {
     val diff = now - before
     return Delta((if (diff > 0) "+" else "-") + abs(diff) + suffix + " vs last week", diff > 0)
 }
-
-private fun deltaDistance(now: Double, before: Double, unit: DistanceUnit): Delta? {
-    val diff = now - before
-    if (abs(diff) < 1.0) return null
-    return Delta((if (diff > 0) "+" else "-") + formatDistance(abs(diff).toFloat(), unit) + " vs last week", diff > 0)
-}
-
-private fun hoursMinutes(minutes: Int) = if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
 
 private fun formatWeightWhole(value: Double) = String.format(Locale.US, "%,.0f", value)

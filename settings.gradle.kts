@@ -18,6 +18,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "HeartRateWatch"
-include(":shared")
-include(":wear")
 include(":mobile")
