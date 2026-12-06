@@ -42,16 +42,14 @@ internal fun StretchPictureView(picture: StretchPicture, name: String, bothSides
     val body = MaterialTheme.colorScheme.onSurface
     val prop = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
     val page = MaterialTheme.colorScheme.surface
-    // A deeper orange and blue on the light theme, where the bright ones wash out.
+    // A deeper orange on the light theme, where the bright one washes out.
     val light = page.luminance() > 0.5f
     val move = if (light) Color(0xFFD65F00) else Color(0xFFFFA726)
-    val breath = if (light) Color(0xFF1565C0) else Color(0xFF42A5F5)
     fun colorOf(ink: Ink) = when (ink) {
         Ink.BODY -> body
         Ink.FAR -> body.copy(alpha = 0.4f)
         Ink.PROP -> prop
         Ink.MOVE -> move
-        Ink.BREATH -> breath
         Ink.GLOW -> move.copy(alpha = 0.35f)
     }
 

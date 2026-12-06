@@ -1,6 +1,5 @@
 package com.pedro.heartratewatch.mobile
 
-import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -44,10 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/**
- * Today's stretches: breathing and the work for your curve, then a few random moves, with a timer for
- * each and a tick that keeps the streak.
- */
+/** Today's stretches: a few random moves, with a timer for each and a tick that keeps the streak. */
 class StretchActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +82,7 @@ private fun StretchScreen() {
     }
     LaunchedEffect(running) {
         val stretch = running ?: return@LaunchedEffect
-        val phases = CurveWork.phases(stretch)
+        val phases = StretchTimer.phases(stretch)
         for ((index, phase) in phases.withIndex()) {
             if (index > 0) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 250)
             // Counted against the clock, so the seconds don't drift.
@@ -143,20 +139,6 @@ private fun StretchScreen() {
                     )
                 }
             }
-            OutlinedButton(
-                onClick = {
-                    running = null
-                    timer = null
-                    context.startActivity(Intent(context, CurveActivity::class.java))
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("My curve and exercises") }
-            if (routine.isNotEmpty() && !state.curve.isSet) {
-                Text(
-                    "Enter your curve to get breathing and strengthening for your own sides.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
             routine.forEach { stretch ->
                 val done = stretch.id in state.done
                 val current = timer?.takeIf { it.id == stretch.id }
@@ -168,9 +150,8 @@ private fun StretchScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stretch.name, style = MaterialTheme.typography.titleMedium)
-                                val amount = if (stretch.breaths > 0) "${stretch.breaths} breaths" else "${stretch.seconds} s"
                                 Text(
-                                    "${stretch.area.label}  |  $amount" + if (stretch.perSide) " each side" else "",
+                                    "${stretch.area.label}  |  ${stretch.seconds} s" + if (stretch.perSide) " each side" else "",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -181,13 +162,8 @@ private fun StretchScreen() {
                             )
                         }
                         if (stretch.how.isNotBlank()) Text(stretch.how, style = MaterialTheme.typography.bodySmall)
-                        // The drawing shows where each breath goes, and lights up the side in turn while timing.
-                        if (stretch.id == CurveWork.BREATHING_ID && (state.curve.isSet || current != null)) {
-                            CurveDiagram(state.curve, highlight = current?.phase?.breath, height = 220.dp)
-                        } else {
-                            StretchPictures.of(stretch, state.curve)?.let {
-                                StretchPictureView(it, stretch.name, bothSides = stretch.perSide)
-                            }
+                        StretchPictures.of(stretch)?.let {
+                            StretchPictureView(it, stretch.name, bothSides = stretch.perSide)
                         }
                         if (current != null) {
                             Text(
@@ -196,9 +172,6 @@ private fun StretchScreen() {
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            listOf(current.phase.cue, current.phase.count).filter { it.isNotBlank() }.forEach {
-                                Text(it, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                            }
                             OutlinedButton(onClick = { running = null; timer = null }, modifier = Modifier.fillMaxWidth()) { Text("Stop") }
                         } else {
                             Button(

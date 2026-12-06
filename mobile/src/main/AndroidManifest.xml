@@ -34,11 +34,6 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
         <activity
-            android:name=".CurveActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-
-        <activity
             android:name=".WorkoutActivity"
             android:exported="false" />
 

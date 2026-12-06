@@ -6,8 +6,8 @@ import java.io.File
 
 /**
  * Erases for good what removed features saved on this phone: cardio history and routes with their
- * settings, XP and the old reminder, cardio personal bests, and the food diary, its label photos and
- * the heart rate calibration. Safe to run every time the app opens (it does nothing once they are
+ * settings, XP and the old reminder, cardio personal bests, the food diary, its label photos and
+ * the heart rate calibration, and the extra stretch settings and exercises. Safe to run every time the app opens (it does nothing once they are
  * gone), so neither restoring an older backup nor Android's own app backup brings them back.
  */
 object RetiredData {
@@ -35,5 +35,6 @@ object RetiredData {
         val notifications = context.getSystemService(NotificationManager::class.java)
         CHANNELS.forEach(notifications::deleteNotificationChannel)
         RecordsRepository(context).keepOnlyLifts()
+        StretchRepository(context).removeRetired()
     }
 }

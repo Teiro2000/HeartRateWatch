@@ -3,17 +3,11 @@ package com.pedro.heartratewatch.mobile
 import java.time.LocalDate
 import kotlin.random.Random
 
-/**
- * The part of the body a stretch works on. A day's general stretches take at most one from each
- * [general] area, in this order; the others belong to the curve work (see [CurveWork]).
- */
-enum class StretchArea(val label: String, val general: Boolean = true) {
-    BREATHING("Breathing", general = false),
-    CURVE("For your curve", general = false),
-    OWN("Your exercise", general = false),
+/** The part of the body a stretch works on. A day's routine takes one stretch from each area, in this order. */
+enum class StretchArea(val label: String) {
     UPPER_BACK("Upper back mobility"),
     CHEST("Chest and shoulders"),
-    BACK("Back balance"),
+    BACK("Back strength"),
     CORE("Core stability"),
     SIDES("Sides of the trunk"),
     HIPS("Hips and legs")
@@ -26,17 +20,10 @@ data class Stretch(
     val area: StretchArea,
     val seconds: Int,
     val perSide: Boolean,
-    val how: String,
-    /** For a move counted in breaths: how many, and what to do on the way in and out. */
-    val breaths: Int = 0,
-    val inhaleCue: String = "",
-    val exhaleCue: String = ""
+    val how: String
 )
 
-/**
- * Gentle posture and back-balance moves. The two-sided ones are done evenly on both sides. They are
- * general exercises, not a treatment plan for any particular spinal curve.
- */
+/** Gentle stretches and mobility moves. The two-sided ones are done evenly on both sides. */
 object Stretches {
 
     private fun move(id: String, name: String, area: StretchArea, seconds: Int, how: String, perSide: Boolean = false) =
@@ -92,23 +79,12 @@ object Stretches {
 
     fun byId(id: String): Stretch? = ALL.firstOrNull { it.id == id }
 
-    /** How many general stretches go with the curve work once a curve is entered. */
-    const val GENERAL_WITH_CURVE = 3
-
-    /**
-     * Random general stretches, none of them in [previous] (so no day repeats the one before): one for
-     * each area. With a curve entered ([withCurve]) just a few, and none that bend or hold one side of
-     * the trunk, which the curve work chooses deliberately.
-     */
-    fun pickRoutine(previous: Collection<String> = emptyList(), random: Random = Random.Default, withCurve: Boolean = false): List<Stretch> {
-        val general = StretchArea.entries.filter { it.general }
-        val areas = if (!withCurve) general
-        else general.filter { it != StretchArea.SIDES }.shuffled(random).take(GENERAL_WITH_CURVE).sorted()
-        return areas.map { area ->
-            val options = ALL.filter { it.area == area && !(withCurve && it.id == "side_plank") }
+    /** Random stretches, none of them in [previous] (so no day repeats the one before): one for each area. */
+    fun pickRoutine(previous: Collection<String> = emptyList(), random: Random = Random.Default): List<Stretch> =
+        StretchArea.entries.map { area ->
+            val options = ALL.filter { it.area == area }
             options.filter { it.id !in previous }.ifEmpty { options }.random(random)
         }
-    }
 
     /** Roughly how long a routine takes, in whole minutes. */
     fun minutes(routine: List<Stretch>): Int =

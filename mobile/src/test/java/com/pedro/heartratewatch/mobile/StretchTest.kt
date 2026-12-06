@@ -18,7 +18,7 @@ class StretchTest {
         var previous = emptyList<String>()
         repeat(500) {
             val routine = Stretches.pickRoutine(previous, random)
-            assertEquals(StretchArea.entries.filter { it.general }, routine.map { it.area })
+            assertEquals(StretchArea.entries.toList(), routine.map { it.area })
             assertTrue(routine.none { it.id in previous })
             previous = routine.map { it.id }
         }
@@ -40,6 +40,15 @@ class StretchTest {
         assertEquals(0, Stretches.streakDays(done, day("2026-10-12")))
         assertEquals(1, Stretches.streakDays(done + day("2026-10-12"), day("2026-10-12")))
         assertEquals(0, Stretches.streakDays(emptySet(), day("2026-10-12")))
+    }
+
+    @Test
+    fun theTimerGetsYouReadyThenRunsTheMoveOnEachSide() {
+        fun stretch(perSide: Boolean) = Stretch("x", "X", StretchArea.CORE, 30, perSide, "")
+        assertEquals(listOf("Get ready", "Go"), StretchTimer.phases(stretch(false)).map { it.title })
+        val both = StretchTimer.phases(stretch(true))
+        assertEquals(listOf("Get ready", "Left side", "Switch sides", "Right side"), both.map { it.title })
+        assertEquals(listOf(5, 30, 5, 30), both.map { it.seconds })
     }
 
     @Test

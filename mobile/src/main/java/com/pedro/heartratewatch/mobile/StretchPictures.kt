@@ -15,10 +15,8 @@ internal enum class Ink {
     FAR,
     /** Floor, wall, towel. */
     PROP,
-    /** An arrow showing the movement, or the breath going out. */
+    /** An arrow showing the movement. */
     MOVE,
-    /** The breath coming in. */
-    BREATH,
     /** Where to feel it. */
     GLOW
 }
@@ -49,14 +47,8 @@ internal object StretchPictures {
     private const val LIMB = 3.4f
     private const val TRUNK = 5.4f
 
-    /** The drawing for [stretch]; null for the user's own exercises and for anything without one. */
-    fun of(stretch: Stretch, curve: Curve = Curve()): StretchPicture? = when (stretch.id) {
-        CurveWork.BREATHING_ID -> breathing
-        "curve_upper_press" -> curve.upper?.let { ribPress(it, lower = false) }
-        "curve_lower_press" -> curve.lower?.let { ribPress(it, lower = true) }
-        "curve_side_plank" -> curve.single?.let(::sidePlankOn)
-        else -> general[stretch.id]
-    }
+    /** The drawing for [stretch]; null for anything without one. */
+    fun of(stretch: Stretch): StretchPicture? = general[stretch.id]
 
     // ---- drawing helpers ----
 
@@ -115,18 +107,6 @@ internal object StretchPictures {
 
     private fun picture(view: String, vararg frames: PictureFrame) = StretchPicture(view, frames.toList())
 
-    private fun PictureFrame.mirrored(caption: String = this.caption) = PictureFrame(
-        caption,
-        marks.map { mark ->
-            fun Pt.flip() = Pt(WIDTH - x, y)
-            when (mark) {
-                is Mark.Path -> mark.copy(points = mark.points.map { it.flip() })
-                is Mark.Oval -> mark.copy(center = mark.center.flip())
-                is Mark.Eye -> mark.copy(center = mark.center.flip())
-            }
-        }
-    )
-
     // ---- poses used more than once ----
 
     /** On hands and knees, head to the left, flat back. */
@@ -169,85 +149,6 @@ internal object StretchPictures {
         limb(27f, 48f, 27f, 64f, 40f, 64f)
         limb(27f, 48f, 39f, 39f, 49f, 52f)
         arrow(57f, 48f, 57f, 35f)
-    }
-
-    // ---- the curve work ----
-
-    private val breathing: StretchPicture = run {
-        fun Sketch.sitter(halfWidth: Float) {
-            prop(24f, 66f, 76f, 66f)
-            trunk(50f, 25f, 50f, 29f)
-            head(50f, 19f, 7f)
-            eyes(47.5f, 18f, 52.5f, 18f)
-            outline(
-                43f, 29f, 37f, 31f, 50f - halfWidth, 41f, 42f, 54f, 40f, 62f, 60f, 62f, 58f, 54f,
-                50f + halfWidth, 41f, 63f, 31f, 57f, 29f
-            )
-            limb(37f, 31f, 24f, 44f, 50f - halfWidth - 1f, 43f)
-            limb(63f, 31f, 76f, 44f, 50f + halfWidth + 1f, 43f)
-        }
-        picture(
-            "From the front, hands on your ribs",
-            frame("Breathe in: ribs widen") {
-                sitter(15f)
-                arrow(19f, 34f, 7f, 31f, ink = Ink.BREATH)
-                arrow(81f, 34f, 93f, 31f, ink = Ink.BREATH)
-            },
-            frame("Breathe out: stay tall") {
-                sitter(10f)
-                arrow(7f, 31f, 19f, 34f)
-                arrow(93f, 31f, 81f, 34f)
-                arrow(50f, 10f, 50f, 1.5f)
-            }
-        )
-    }
-
-    /** Pressing the ribs (or lower back) on [side] into that hand, seen from behind. */
-    private fun ribPress(side: Side, lower: Boolean): StretchPicture {
-        fun Sketch.back() {
-            prop(24f, 68f, 76f, 68f)
-            trunk(50f, 17f, 50f, 22f)
-            head(50f, 12f, 7f)
-            outline(
-                44f, 22f, 34f, 27f, 37f, 40f, 41f, 51f, 37f, 65f, 63f, 65f, 59f, 51f, 63f, 40f, 66f, 27f, 56f, 22f, 44f, 22f
-            )
-            far(50f, 24f, 50f, 63f)
-            // The other arm rests.
-            limb(66f, 27f, 73f, 45f, 72f, 61f)
-        }
-        // Drawn for the left (which is on the left, seen from behind) and mirrored for the right.
-        val y = if (lower) 52f else 39f
-        val x = if (lower) 43f else 40f
-        val elbow = if (lower) 45f else 42f
-        val place = if (lower) "lower back" else "ribs"
-        val frames = listOf(
-            frame("1. ${side.label} hand on your $place") {
-                back()
-                limb(34f, 27f, 21f, elbow, x, y)
-                glow(x, y)
-            },
-            frame("2. Breathe out, press into it") {
-                back()
-                limb(34f, 27f, 21f, elbow, x, y)
-                glow(x, y)
-                arrow(57f, y, 47f, y)
-            }
-        )
-        return StretchPicture(
-            "From behind, so your left is on the left",
-            if (side == Side.LEFT) frames else frames.map { it.mirrored() }
-        )
-    }
-
-    /** The side plank with [side] on the floor, seen by someone facing you: your left is on their right. */
-    private fun sidePlankOn(side: Side): StretchPicture {
-        val frames = listOf(sidePlankDown to 20f, sidePlankUp to 19f).map { (frame, headX) ->
-            val headY = if (headX == 20f) 46f else 43f
-            val faced = frame.copy(marks = frame.marks + listOf(Mark.Eye(Pt(headX - 2f, headY - 1f)), Mark.Eye(Pt(headX + 2f, headY - 0.5f))))
-            // As drawn the head is on the left, which puts the right side down.
-            if (side == Side.RIGHT) faced else faced.mirrored()
-        }
-        return StretchPicture("From the front, ${side.word} side on the floor", frames)
     }
 
     // ---- the general stretches ----
@@ -477,7 +378,7 @@ internal object StretchPictures {
             }
         ),
 
-        // Back balance
+        // Back strength
         "bird_dog" to picture(
             "From the side",
             frame("1. Hands and knees") {
