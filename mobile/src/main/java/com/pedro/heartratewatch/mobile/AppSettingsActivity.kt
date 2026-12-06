@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -31,42 +30,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
-/**
- * App-wide settings, opened from the main menu. Right now just the light theme toggle, which
- * applies to the whole phone app (Cardio and Workout); the Cardio screen keeps its own
- * run-tracking settings.
- */
+/** App-wide settings, opened from the main menu. */
 class AppSettingsActivity : ComponentActivity() {
 
     private val themePreferenceRepository by lazy { ThemePreferenceRepository(applicationContext) }
-    private val reminderRepository by lazy { StreakReminderRepository(applicationContext) }
-    private val alertPlayer by lazy { AlertPlayer(applicationContext) }
+    private val reminderRepository by lazy { StretchReminderRepository(applicationContext) }
     private val workoutRepository by lazy { WorkoutRepository(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            PipBoyTheme {
-                AppSettingsScreen(
-                    themePreferenceRepository, reminderRepository, alertPlayer,
-                    workoutRepository
-                )
-            }
+            PipBoyTheme { AppSettingsScreen(themePreferenceRepository, reminderRepository, workoutRepository) }
         }
     }
 }
@@ -74,18 +61,24 @@ class AppSettingsActivity : ComponentActivity() {
 @Composable
 private fun AppSettingsScreen(
     themePreferenceRepository: ThemePreferenceRepository,
-    reminderRepository: StreakReminderRepository,
-    alertPlayer: AlertPlayer,
+    reminderRepository: StretchReminderRepository,
     workoutRepository: WorkoutRepository
 ) {
-    LevelUpHost()
     val scope = rememberCoroutineScope()
     val useLightTheme by themePreferenceRepository.useLightThemeFlow.collectAsStateWithLifecycle(initialValue = false)
     val back = rememberSystemBack()
     val context = LocalContext.current
-    val reminder by reminderRepository.configFlow.collectAsStateWithLifecycle(initialValue = StreakReminderConfig())
+    val reminder by reminderRepository.configFlow.collectAsStateWithLifecycle(initialValue = StretchReminderConfig())
+    // Whether notifications are allowed; checked again on return, since it can be changed in Android's settings.
+    var allowed by remember { mutableStateOf(StretchReminder.canNotify(context)) }
+    LifecycleResumeEffect(Unit) {
+        allowed = StretchReminder.canNotify(context)
+        onPauseOrDispose {}
+    }
+    val reminderOn = reminder.enabled && allowed
     // Turning the reminder on needs the notification permission (Android 13+); it stays off if denied.
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = granted
         if (granted) scope.launch { reminderRepository.save(reminder.copy(enabled = true)) }
     }
     Scaffold { innerPadding ->
@@ -118,12 +111,12 @@ private fun AppSettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Streak reminder")
+                    Text("Daily stretch reminder")
                 }
                 Switch(
-                    checked = reminder.enabled,
+                    checked = reminderOn,
                     onCheckedChange = { on ->
-                        if (on && !StreakReminder.canNotify(context)) {
+                        if (on && !StretchReminder.canNotify(context)) {
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } else {
                             scope.launch { reminderRepository.save(reminder.copy(enabled = on)) }
@@ -132,8 +125,8 @@ private fun AppSettingsScreen(
                 )
             }
             // With the reminder on, the time row sits directly under it and the line goes after both.
-            if (!reminder.enabled) HorizontalDivider()
-            if (reminder.enabled) {
+            if (!reminderOn) HorizontalDivider()
+            if (reminderOn) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -166,7 +159,7 @@ private fun AppSettingsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Weight unit")
-                    Text("For Workout weights.", style = MaterialTheme.typography.bodySmall)
+                    Text("For weights and bodyweight.", style = MaterialTheme.typography.bodySmall)
                 }
                 WeightUnit.entries.forEach { option ->
                     if (option == weightUnit) {
@@ -177,57 +170,6 @@ private fun AppSettingsScreen(
                 }
             }
             HorizontalDivider()
-            // Cardio: the unit distances are shown in on the phone, ahead of the distance target's own unit.
-            val displayRepo = remember { DisplayDistanceUnitRepository(context.applicationContext) }
-            val displayOverride by displayRepo.overrideFlow.collectAsStateWithLifecycle(initialValue = null)
-            var unitMenuOpen by remember { mutableStateOf(false) }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Distance unit")
-                    Text(
-                        "How distances are shown in History and Stats. Overrides the unit chosen for the distance target.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Box {
-                    OutlinedButton(onClick = { unitMenuOpen = true }) {
-                        Text((displayOverride?.symbol ?: "Same as target") + "  " + (if (unitMenuOpen) "▲" else "▼"))
-                    }
-                    DropdownMenu(expanded = unitMenuOpen, onDismissRequest = { unitMenuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Same as target") },
-                            onClick = { scope.launch { displayRepo.set(null) }; unitMenuOpen = false }
-                        )
-                        DistanceUnit.entries.forEach { unit ->
-                            DropdownMenuItem(
-                                text = { Text(unit.symbol) },
-                                onClick = { scope.launch { displayRepo.set(unit) }; unitMenuOpen = false }
-                            )
-                        }
-                    }
-                }
-            }
-            HorizontalDivider()
-            var soundsOpen by remember { mutableStateOf(false) }
-            AccordionSection(
-                "Alert volume",
-                expanded = soundsOpen,
-                onToggle = { soundsOpen = !soundsOpen }
-            ) {
-                Text(
-                    "How loud your phone plays the cardio alerts (pace and distance). Up to +12 dB boosts them past the normal volume.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                AlertVolumeControl(
-                    initialDb = alertPlayer.volumeDb(),
-                    onTest = { alertPlayer.playNow(AlertType.TARGET_REACHED) },
-                    onVolumeChange = { alertPlayer.setVolumeDb(it) }
-                )
-            }
             // Backup: everything on this phone in one file, and back again.
             var backupMessage by remember { mutableStateOf<String?>(null) }
             var confirmRestore by remember { mutableStateOf(false) }
@@ -257,7 +199,7 @@ private fun AppSettingsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Backup")
                     Text(
-                        "All your history, settings and routes in one file.",
+                        "All your workouts, stretches and settings in one file.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -276,7 +218,7 @@ private fun AppSettingsScreen(
                     title = { Text("Restore from a backup?") },
                     text = {
                         Text(
-                            "Everything on this phone (history, workouts, settings, routes, level) is replaced by what's in the backup, " +
+                            "Everything on this phone (workouts, stretches, bodyweight, settings) is replaced by what's in the backup, " +
                                 "and the app restarts. Back up first if you want to keep what's here."
                         )
                     },
@@ -294,42 +236,6 @@ private fun AppSettingsScreen(
                     onDismissRequest = { backupMessage = null },
                     text = { Text(message) },
                     confirmButton = { TextButton(onClick = { backupMessage = null }) { Text("OK") } }
-                )
-            }
-            // Level: start over from level 1 (history, streak and personal bests are untouched).
-            var confirmReset by remember { mutableStateOf(false) }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Level")
-                    Text("Start over from level 1. Your history isn't touched.", style = MaterialTheme.typography.bodySmall)
-                }
-                OutlinedButton(
-                    onClick = { confirmReset = true },
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-                ) { Text("Reset", color = MaterialTheme.colorScheme.error) }
-            }
-            HorizontalDivider()
-            if (confirmReset) {
-                AlertDialog(
-                    onDismissRequest = { confirmReset = false },
-                    title = { Text("Reset your level?") },
-                    text = {
-                        Text(
-                            "Your level and rank go back to the start and only sessions from now on earn XP. " +
-                                "Your history, streak and personal bests stay exactly as they are. This can't be undone."
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            confirmReset = false
-                            scope.launch { ProgressionSettingsRepository(context.applicationContext).reset() }
-                        }) { Text("Reset", color = MaterialTheme.colorScheme.error) }
-                    },
-                    dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } }
                 )
             }
         }

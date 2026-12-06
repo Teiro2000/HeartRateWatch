@@ -54,7 +54,9 @@ internal data class ProgressPoint(
     val e1rmLb: Double,
     /** Beat every earlier workout's top weight / estimated 1RM (the first workout is only a baseline). */
     val topWeightPr: Boolean,
-    val e1rmPr: Boolean
+    val e1rmPr: Boolean,
+    /** The bar left out of the logged weights. [topWeightLb] is as logged; [e1rmLb] includes it. */
+    val barLb: Double = 0.0
 )
 
 /** Epley's estimate of the heaviest single rep you could do from a set of [reps] at [weight]. */
@@ -68,10 +70,17 @@ internal fun epley(weight: Double, reps: Int): Double = if (reps <= 1) weight el
 internal fun workoutRecords(history: List<WorkoutLog>, workout: WorkoutLog, unit: WeightUnit): List<String> {
     val out = mutableListOf<String>()
     workout.exercises.distinctBy { it.exerciseId }.forEach { log ->
+        if (buildHoldPoints(history, log.exerciseId).any { it.millis == workout.startedAtMillis && it.pr }) {
+            val hold = buildHoldPoints(history, log.exerciseId).first { it.millis == workout.startedAtMillis }
+            out += "${log.exerciseName}: longest hold ${formatSeconds(hold.seconds)}"
+        }
         val point = buildPoints(history, log.exerciseId).firstOrNull { it.millis == workout.startedAtMillis } ?: return@forEach
-        if (point.e1rmPr) out += "${log.exerciseName}: new est. 1RM ${formatWeight(unit.fromLb(point.e1rmLb))} ${unit.symbol}"
+        if (point.e1rmPr) {
+            out += "${log.exerciseName}: new est. 1RM ${formatWeight(unit.fromLb(point.e1rmLb))} ${unit.symbol}" +
+                if (point.barLb > 0) " with bar" else ""
+        }
         if (point.topWeightPr) {
-            out += "${log.exerciseName}: heaviest set ${formatWeight(unit.fromLb(point.topWeightLb))} ${unit.symbol} x ${point.topWeightReps}"
+            out += "${log.exerciseName}: heaviest set ${formatLoad(point.topWeightLb, point.barLb, unit)} x ${point.topWeightReps}"
         }
     }
     return out
@@ -82,11 +91,12 @@ internal fun buildPoints(history: List<WorkoutLog>, exerciseId: String): List<Pr
     var bestE1rm = Double.NEGATIVE_INFINITY
     return history.sortedBy { it.startedAtMillis }.mapNotNull { workout ->
         val logs = workout.exercises.filter { it.exerciseId == exerciseId }
-        val sets = logs.flatMap { it.sets }.filter { (it.weight ?: 0.0) > 0.0 && (it.reps ?: 0) > 0 }
+        val bar = logs.firstOrNull()?.let { barLb(it.exerciseName) } ?: 0.0
+        val sets = logs.flatMap { it.sets }.filter { it.countsAsLifted(bar) }
         if (sets.isEmpty()) return@mapNotNull null
 
         val topSet = sets.maxWith(compareBy({ it.weight!! }, { it.reps!! }))
-        val e1rm = sets.maxOf { epley(it.weight!!, it.reps!!) }
+        val e1rm = sets.maxOf { epley(it.weight!! + bar, it.reps!!) }
         val first = bestTop == Double.NEGATIVE_INFINITY
         val point = ProgressPoint(
             millis = workout.startedAtMillis,
@@ -97,10 +107,40 @@ internal fun buildPoints(history: List<WorkoutLog>, exerciseId: String): List<Pr
             topWeightReps = topSet.reps!!,
             e1rmLb = e1rm,
             topWeightPr = !first && topSet.weight!! > bestTop,
-            e1rmPr = !first && e1rm > bestE1rm
+            e1rmPr = !first && e1rm > bestE1rm,
+            barLb = bar
         )
         bestTop = maxOf(bestTop, topSet.weight!!)
         bestE1rm = maxOf(bestE1rm, e1rm)
+        point
+    }
+}
+
+/**
+ * Reps done with some weight on: more than nothing, counting the bar. So an empty bar counts, while
+ * a blank weight or an assisted (negative) one doesn't.
+ */
+internal fun LoggedSet.countsAsLifted(barLb: Double): Boolean {
+    val logged = weight ?: return false
+    return logged >= 0.0 && logged + barLb > 0.0 && (reps ?: 0) > 0
+}
+
+/** One workout's longest hold of a timed exercise. */
+internal data class HoldPoint(
+    val millis: Long,
+    val templateName: String,
+    val seconds: Int,
+    /** Longer than every earlier workout's (the first workout is only a baseline). */
+    val pr: Boolean
+)
+
+internal fun buildHoldPoints(history: List<WorkoutLog>, exerciseId: String): List<HoldPoint> {
+    var best = 0
+    return history.sortedBy { it.startedAtMillis }.mapNotNull { workout ->
+        val longest = workout.exercises.filter { it.exerciseId == exerciseId }
+            .flatMap { it.sets }.mapNotNull { it.seconds }.filter { it > 0 }.maxOrNull() ?: return@mapNotNull null
+        val point = HoldPoint(workout.startedAtMillis, workout.templateName, longest, pr = best > 0 && longest > best)
+        best = maxOf(best, longest)
         point
     }
 }
@@ -110,7 +150,7 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
     // Only exercises that actually have a usable set logged are worth offering.
     val exerciseOptions = remember(history) {
         history.flatMap { it.exercises }
-            .filter { log -> log.sets.any { (it.weight ?: 0.0) > 0.0 && (it.reps ?: 0) > 0 } }
+            .filter { log -> log.sets.any { it.countsAsLifted(barLb(log.exerciseName)) || (it.seconds ?: 0) > 0 } }
             .associate { it.exerciseId to it.exerciseName }
             .entries.sortedBy { it.value.lowercase() }
     }
@@ -131,7 +171,7 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
         item { ScreenTitle("Stats") }
 
         if (effectiveId == null) {
-            item { Text("Finish a workout with some weighted sets and your progress will show up here.") }
+            item { Text("Finish a workout with some weighted or timed sets and your progress will show up here.") }
             return@LazyColumn
         }
 
@@ -163,6 +203,50 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
             }
         }
 
+        // A timed exercise has one line: the longest hold of each workout.
+        if (allPoints.isEmpty()) {
+            val allHolds = buildHoldPoints(history, effectiveId)
+            val holds = range?.let { (from, to) ->
+                val start = from.atStartOfDay(zone).toInstant().toEpochMilli()
+                val end = to.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                allHolds.filter { it.millis in start until end }
+            } ?: allHolds
+            item { DateRangeChips(range) { range = it; selectedPoint = null } }
+            item {
+                if (holds.isEmpty()) {
+                    Text("No workouts for this exercise in that range.")
+                } else {
+                    val dateFormat = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
+                    LineChart(
+                        xMillis = holds.map { it.millis },
+                        series = listOf(
+                            LineSeries(MaterialTheme.colorScheme.primary, holds.map { it.seconds.toDouble() }, holds.map { it.pr })
+                        ),
+                        selected = selectedPoint?.takeIf { it in holds.indices },
+                        onSelect = { selectedPoint = it },
+                        xLabel = { dateFormat.format(Date(it)) },
+                        yLabel = { formatSeconds(it.toInt().coerceAtLeast(0)) }
+                    )
+                }
+            }
+            item { Text("Longest hold per workout. Ring = personal best.", style = MaterialTheme.typography.labelSmall) }
+            if (allHolds.isNotEmpty()) {
+                item {
+                    val best = allHolds.maxBy { it.seconds }
+                    Text("Personal best: ${formatSeconds(best.seconds)} (${formatDate(best.millis)})")
+                }
+            }
+            selectedPoint?.let { holds.getOrNull(it) }?.let { picked ->
+                item {
+                    Text(
+                        "${formatDate(picked.millis)} - ${picked.templateName}: ${formatSeconds(picked.seconds)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            return@LazyColumn
+        }
+
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // At least one line always stays on: a chart with neither would just be empty.
@@ -190,7 +274,7 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
                 LineChart(
                     xMillis = points.map { it.millis },
                     series = buildList {
-                        if (showTop) add(LineSeries(MaterialTheme.colorScheme.tertiary, points.map { unit.fromLb(it.topWeightLb) }, points.map { it.topWeightPr }))
+                        if (showTop) add(LineSeries(MaterialTheme.colorScheme.tertiary, points.map { unit.fromLb(it.topWeightLb + it.barLb) }, points.map { it.topWeightPr }))
                         if (show1rm) add(LineSeries(MaterialTheme.colorScheme.primary, points.map { unit.fromLb(it.e1rmLb) }, points.map { it.e1rmPr }))
                     },
                     selected = selectedPoint?.takeIf { it in points.indices },
@@ -206,6 +290,15 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
                 if (show1rm) LegendDot(MaterialTheme.colorScheme.primary, "Est. 1RM")
                 if (showTop) LegendDot(MaterialTheme.colorScheme.tertiary, "Top weight")
                 Text("Ring = personal best", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        val bar = allPoints.firstOrNull()?.barLb ?: 0.0
+        if (bar > 0) {
+            item {
+                Text(
+                    "The chart includes the ${formatWeight(unit.fromLb(bar))} ${unit.symbol} bar.",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
         item {
@@ -224,11 +317,12 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Personal bests", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Est. 1RM: ${formatWeight(unit.fromLb(bestE1rm.e1rmLb))} ${unit.symbol} (${formatDate(bestE1rm.millis)})",
+                            "Est. 1RM: ${formatWeight(unit.fromLb(bestE1rm.e1rmLb))} ${unit.symbol}" +
+                                (if (bar > 0) " with bar" else "") + " (${formatDate(bestE1rm.millis)})",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Heaviest: ${formatWeight(unit.fromLb(bestTop.topWeightLb))} ${unit.symbol} x ${bestTop.topWeightReps} (${formatDate(bestTop.millis)})",
+                            "Heaviest: ${formatLoad(bestTop.topWeightLb, bar, unit)} x ${bestTop.topWeightReps} (${formatDate(bestTop.millis)})",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -244,16 +338,17 @@ internal fun ProgressScreen(history: List<WorkoutLog>, unit: WeightUnit) {
                         Text("${formatDate(picked.millis)} - ${picked.templateName}", style = MaterialTheme.typography.titleSmall)
                         Text(
                             "Est. 1RM ${formatWeight(unit.fromLb(picked.e1rmLb))} ${unit.symbol}" +
+                                (if (bar > 0) " with bar" else "") +
                                 if (picked.e1rmPr) "  (personal best)" else "",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Top weight ${formatWeight(unit.fromLb(picked.topWeightLb))} ${unit.symbol} x ${picked.topWeightReps}" +
+                            "Top weight ${formatLoad(picked.topWeightLb, bar, unit)} x ${picked.topWeightReps}" +
                                 if (picked.topWeightPr) "  (personal best)" else "",
                             style = MaterialTheme.typography.bodySmall
                         )
                         picked.sets.forEachIndexed { index, set ->
-                            Text("${index + 1}.  ${formatSet(set, unit)}")
+                            Text("${index + 1}.  ${formatSet(set, unit, picked.barLb)}")
                         }
                         if (picked.note.isNotBlank()) {
                             Text("Note: ${picked.note}", style = MaterialTheme.typography.bodySmall)

@@ -8,12 +8,12 @@ import java.util.zip.ZipInputStream
  * Reads a workout log from an Excel (.xlsx) sheet or a .csv file with one row per set. Columns are found by their
  * header names, so they can be in any order (and extra columns are ignored):
  *
- *   Workout | Date | Exercise | Set | Weight (lb) | Reps | Exercise note | Intensity | Workout note
+ *   Workout | Date | Exercise | Set | Weight (lb) | Reps | Seconds | Exercise note | Intensity | Workout note
  *
  * "Workout" is the workout's number (rows with the same number are one workout). "Date" can be
  * text like 2025-03-14 (optionally with a time, 2025-03-14 17:30) or a real Excel date. An optional
  * "Workout ID" column (written by the export) makes re-importing replace the same workout. A "Weight (kg)" header converts to lb. Weights are
- * negative for assisted exercises. Pure Kotlin (no Android classes) so it can be unit tested.
+ * negative for assisted exercises. "Seconds" is how long a set of a timed exercise (a plank) was held. Pure Kotlin (no Android classes) so it can be unit tested.
  */
 object WorkoutImporter {
 
@@ -75,7 +75,7 @@ object WorkoutImporter {
 
     private class Columns(
         val workout: Int, val date: Int, val exercise: Int, val set: Int, val weight: Int,
-        val reps: Int, val note: Int, val intensity: Int, val workoutNote: Int, val id: Int, val weightIsKg: Boolean
+        val reps: Int, val seconds: Int, val note: Int, val intensity: Int, val workoutNote: Int, val id: Int, val weightIsKg: Boolean
     )
 
     private fun columns(header: List<String>): Columns? {
@@ -92,6 +92,7 @@ object WorkoutImporter {
             set = find { it == "set" },
             weight = weight,
             reps = find { it == "reps" },
+            seconds = find { it == "seconds" },
             note = find { it == "exercise note" || it == "note" || it == "comment" },
             intensity = find { it == "intensity" },
             workoutNote = find { it == "workout note" },
@@ -111,7 +112,12 @@ object WorkoutImporter {
         val byName = existing.associateBy { it.name.trim().lowercase() }.toMutableMap()
         val created = mutableListOf<Exercise>()
         fun exerciseFor(name: String): Exercise = byName.getOrPut(name.trim().lowercase()) {
-            Exercise(id = WorkoutRepository.newId(), name = name.capitalizedWords()).also { created += it }
+            // A new name that only ever comes with a time (no reps or weight) is a timed exercise.
+            val rows = table.drop(1).filter { cell(it, cols.exercise).equals(name.trim(), ignoreCase = true) }
+            val timed = rows.any { cell(it, cols.seconds).isNotBlank() } &&
+                rows.all { cell(it, cols.reps).isBlank() && cell(it, cols.weight).isBlank() }
+            Exercise(id = WorkoutRepository.newId(), name = name.capitalizedWords(), timed = timed || looksTimed(name))
+                .also { created += it }
         }
 
         // number -> rows, keeping the sheet's own order within a workout
@@ -144,13 +150,16 @@ object WorkoutImporter {
                 val weightCell = cell(row, cols.weight).toDoubleOrNull()
                 val weightLb = weightCell?.let { if (cols.weightIsKg) it * LB_PER_KG else it }
                 val reps = cell(row, cols.reps).toDoubleOrNull()?.toInt()
+                val seconds = cell(row, cols.seconds).toDoubleOrNull()?.toInt()
                 val sameExercise = name.equals(lastName, ignoreCase = true) && setNumber > lastSet && exerciseLogs.isNotEmpty()
                 if (!sameExercise) {
                     val exercise = exerciseFor(name)
                     exerciseLogs += ExerciseLog(
                         id = "$workoutId-${exerciseLogs.size + 1}",
                         exerciseId = exercise.id,
-                        exerciseName = exercise.name.capitalizedWords()
+                        exerciseName = exercise.name.capitalizedWords(),
+                        // Old rows of a now-timed exercise that were logged as reps stay as they were.
+                        timed = seconds != null || (exercise.timed && reps == null)
                     )
                 }
                 val current = exerciseLogs.last()
@@ -160,7 +169,8 @@ object WorkoutImporter {
                     sets = current.sets + LoggedSet(
                         id = "$workoutId-${exerciseLogs.size}-${current.sets.size + 1}",
                         weight = weightLb,
-                        reps = reps
+                        reps = reps,
+                        seconds = seconds
                     ),
                     note = current.note.ifBlank { note },
                     intensity = current.intensity ?: intensity

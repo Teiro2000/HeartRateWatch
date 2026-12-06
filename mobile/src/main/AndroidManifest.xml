@@ -1,11 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -32,13 +27,14 @@
             android:process=":restart"
             android:theme="@android:style/Theme.NoDisplay" />
 
-        <!-- The run-tracking screen: opened from Home's "Cardio" tile. -->
+        <!-- Today's stretches. Turning the phone must not restart a running timer. -->
         <activity
-            android:name=".MainActivity"
-            android:exported="false" />
+            android:name=".StretchActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
         <activity
-            android:name=".WeeklyRecapActivity"
+            android:name=".WorkoutActivity"
             android:exported="false" />
 
         <activity
@@ -46,43 +42,19 @@
             android:exported="false" />
 
         <activity
-            android:name=".RouteViewActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".SelectExerciseActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".WorkoutActivity"
+            android:name=".WeeklyRecapActivity"
             android:exported="false" />
 
         <activity
             android:name=".AppSettingsActivity"
             android:exported="false" />
 
-        <activity
-            android:name=".RunHistoryActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".LeaderboardActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".MonthlyChartActivity"
-            android:exported="false" />
-
-        <service
-            android:name=".PhoneTrackingService"
-            android:exported="false"
-            android:foregroundServiceType="location" />
-
         <receiver
-            android:name=".StreakReminderReceiver"
+            android:name=".StretchReminderReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>

@@ -14,7 +14,7 @@ import java.util.Locale
 object WorkoutExporter {
 
     val HEADERS = listOf(
-        "Workout", "Date", "Exercise", "Set", "Weight (lb)", "Reps",
+        "Workout", "Date", "Exercise", "Set", "Weight (lb)", "Reps", "Seconds",
         "Exercise note", "Intensity", "Workout note", "Workout ID"
     )
 
@@ -42,29 +42,30 @@ object WorkoutExporter {
             var first = true
             for (log in workout.exercises) {
                 if (log.sets.isEmpty()) {
-                    rows += rowOf(number, date, log.exerciseName, null, null, null, log, 0, workout, first)
+                    rows += rowOf(number, date, null, null, log, 0, workout, first)
                     first = false
                     continue
                 }
                 log.sets.forEachIndexed { index, set ->
-                    rows += rowOf(number, date, log.exerciseName, set.weight, set.reps, index + 1, log, index, workout, first)
+                    rows += rowOf(number, date, set, index + 1, log, index, workout, first)
                     first = false
                 }
             }
             if (first && workout.note.isNotBlank()) {
-                rows += listOf(number, date, "", null, null, null, "", "", workout.note, workout.id)
+                rows += listOf(number, date, "", null, null, null, null, "", "", workout.note, workout.id)
             }
         }
         writeCsv(listOf<List<Any?>>(HEADERS) + rows, out)
     }
 
     private fun rowOf(
-        number: Int, date: String, exercise: String, weight: Double?, reps: Int?, setNumber: Int?,
+        number: Int, date: String, set: LoggedSet?, setNumber: Int?,
         log: ExerciseLog, indexInExercise: Int, workout: WorkoutLog, firstOfWorkout: Boolean
     ): List<Any?> = listOf(
-        number, date, exercise, setNumber,
-        weight?.let { Math.round(it * 100) / 100.0 },
-        reps,
+        number, date, log.exerciseName, setNumber,
+        set?.weight?.let { Math.round(it * 100) / 100.0 },
+        set?.reps,
+        set?.seconds,
         if (indexInExercise == 0) log.note else "",
         if (indexInExercise == 0) log.intensity?.label.orEmpty() else "",
         if (firstOfWorkout) workout.note else "",

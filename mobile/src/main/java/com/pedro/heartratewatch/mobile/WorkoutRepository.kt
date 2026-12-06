@@ -1,10 +1,12 @@
 package com.pedro.heartratewatch.mobile
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,6 +28,16 @@ class WorkoutRepository(private val context: Context) {
         val HISTORY = stringPreferencesKey("history")
         val ACTIVE = stringPreferencesKey("active")
         val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
+        val PLANK_ADDED = booleanPreferencesKey("plank_added")
+    }
+
+    /** Once: gives an exercise list saved before planks existed a time-based "Plank" (deleting it later sticks). */
+    suspend fun ensurePlank() {
+        if (context.workoutDataStore.data.first()[Keys.PLANK_ADDED] == true) return
+        context.workoutDataStore.edit { prefs ->
+            prefs[Keys.EXERCISES]?.let { prefs[Keys.EXERCISES] = exercisesToJson(withPlank(parseExercises(it))) }
+            prefs[Keys.PLANK_ADDED] = true
+        }
     }
 
     val exercisesFlow: Flow<List<Exercise>> = context.workoutDataStore.data.map { prefs ->
@@ -53,8 +65,8 @@ class WorkoutRepository(private val context: Context) {
         context.workoutDataStore.edit { it[Keys.WEIGHT_UNIT] = unit.name }
     }
 
-    suspend fun addExercise(name: String): Exercise {
-        val exercise = Exercise(id = newId(), name = name.capitalizedWords())
+    suspend fun addExercise(name: String, timed: Boolean = looksTimed(name)): Exercise {
+        val exercise = Exercise(id = newId(), name = name.capitalizedWords(), timed = timed)
         context.workoutDataStore.edit { prefs ->
             val current = prefs[Keys.EXERCISES]?.let(::parseExercises) ?: DEFAULT_EXERCISES
             prefs[Keys.EXERCISES] = exercisesToJson(current + exercise)
@@ -168,13 +180,18 @@ class WorkoutRepository(private val context: Context) {
     // ---- JSON ----
 
     private fun exercisesToJson(list: List<Exercise>) = JSONArray().also { arr ->
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("builtIn", it.builtIn)) }
+        list.forEach {
+            arr.put(JSONObject().put("id", it.id).put("name", it.name).put("builtIn", it.builtIn).put("timed", it.timed))
+        }
     }.toString()
 
     private fun parseExercises(json: String): List<Exercise> = JSONArray(json).let { arr ->
         (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
-            Exercise(o.getString("id"), o.getString("name").capitalizedWords(), o.optBoolean("builtIn", false))
+            Exercise(
+                o.getString("id"), o.getString("name").capitalizedWords(), o.optBoolean("builtIn", false),
+                o.optBoolean("timed", false)
+            )
         }
     }
 
@@ -220,6 +237,7 @@ class WorkoutRepository(private val context: Context) {
                         .put("intensity", e.intensity?.name ?: JSONObject.NULL)
                         .put("note", e.note)
                         .apply { if (e.done) put("done", true) }
+                        .apply { if (e.timed) put("timed", true) }
                         .put("sets", JSONArray().also { sets ->
                             e.sets.forEach { s ->
                                 sets.put(
@@ -227,6 +245,7 @@ class WorkoutRepository(private val context: Context) {
                                         .put("id", s.id)
                                         .put("weight", s.weight ?: JSONObject.NULL)
                                         .put("reps", s.reps ?: JSONObject.NULL)
+                                        .apply { s.seconds?.let { put("seconds", it) } }
                                 )
                             }
                         })
@@ -255,12 +274,14 @@ class WorkoutRepository(private val context: Context) {
                     },
                     note = e.optString("note", ""),
                     done = e.optBoolean("done", false),
+                    timed = e.optBoolean("timed", false),
                     sets = (0 until sets.length()).map { j ->
                         val s = sets.getJSONObject(j)
                         LoggedSet(
                             id = s.getString("id"),
                             weight = if (s.isNull("weight")) null else s.getDouble("weight"),
-                            reps = if (s.isNull("reps")) null else s.getInt("reps")
+                            reps = if (s.isNull("reps")) null else s.getInt("reps"),
+                            seconds = if (s.isNull("seconds")) null else s.getInt("seconds")
                         )
                     }
                 )
