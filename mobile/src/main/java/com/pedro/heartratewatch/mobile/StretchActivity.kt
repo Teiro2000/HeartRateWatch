@@ -1,7 +1,9 @@
 package com.pedro.heartratewatch.mobile
 
+import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -162,8 +164,13 @@ private fun StretchScreen() {
                             )
                         }
                         if (stretch.how.isNotBlank()) Text(stretch.how, style = MaterialTheme.typography.bodySmall)
-                        StretchPictures.of(stretch)?.let {
-                            StretchPictureView(it, stretch.name, bothSides = stretch.perSide)
+                        if (stretch.videoId.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(stretch.videoUrl))) }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Watch a demo video") }
                         }
                         if (current != null) {
                             Text(

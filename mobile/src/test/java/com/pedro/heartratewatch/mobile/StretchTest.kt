@@ -25,6 +25,14 @@ class StretchTest {
     }
 
     @Test
+    fun everyMoveHasAVideoLink() {
+        Stretches.ALL.forEach {
+            assertTrue(it.id, Regex("[A-Za-z0-9_-]{11}").matches(it.videoId))
+            assertEquals("https://www.youtube.com/watch?v=${it.videoId}", it.videoUrl)
+        }
+    }
+
+    @Test
     fun everyMoveComesUpSoonerOrLater() {
         val random = Random(1)
         val seen = (1..300).flatMap { Stretches.pickRoutine(emptyList(), random) }.map { it.id }.toSet()
