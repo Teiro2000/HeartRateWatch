@@ -13,15 +13,18 @@ enum class StretchArea(val label: String) {
     HIPS("Hips and legs")
 }
 
-/** One move. [seconds] is how long to do it, on each side when [perSide]. */
+/** One move. [seconds] is how long to do it, on each side when [perSide]. [videoId] is a YouTube demonstration of it. */
 data class Stretch(
     val id: String,
     val name: String,
     val area: StretchArea,
     val seconds: Int,
     val perSide: Boolean,
-    val how: String
-)
+    val how: String,
+    val videoId: String = ""
+) {
+    val videoUrl: String get() = "https://www.youtube.com/watch?v=$videoId"
+}
 
 /** Gentle stretches and mobility moves. The two-sided ones are done evenly on both sides. */
 object Stretches {
@@ -29,7 +32,39 @@ object Stretches {
     private fun move(id: String, name: String, area: StretchArea, seconds: Int, how: String, perSide: Boolean = false) =
         Stretch(id, name, area, seconds, perSide, how)
 
-    val ALL: List<Stretch> = with(StretchArea.UPPER_BACK) {
+    /** A video of each move being done, picked from search results by its title. */
+    private val VIDEO_IDS: Map<String, String> = mapOf(
+        "cat_cow" to "1Y0YjXS9sKI",
+        "thread_needle" to "uenqxybA9kU",
+        "open_book" to "917w2gqZwZQ",
+        "towel_extension" to "4TAdFE6VbVE",
+        "chin_tuck" to "w4kf1ceqyQs",
+        "doorway" to "069o76BafTk",
+        "wall_angels" to "1UU4VvklQ44",
+        "clasped_opener" to "UdU4XnU855Q",
+        "wall_chest" to "c8ln_nWYMyM",
+        "upper_trap" to "2BjJr20DN5c",
+        "bird_dog" to "Y_NGGmPH8zA",
+        "prone_y" to "DQFTp5n0uh0",
+        "scap_squeeze" to "QN1oZVMMRjE",
+        "prone_cobra" to "keErJXdp2lE",
+        "swimmers" to "csPd3HMkRpQ",
+        "dead_bug" to "8NBNM8haZx0",
+        "side_plank" to "UurF0EhHFLg",
+        "glute_bridge" to "4cogaFyhWA0",
+        "pelvic_tilt" to "44D6Xc2Fkek",
+        "front_plank_easy" to "pw-Rgw36ZJA",
+        "child_side" to "YTAwpiX2Dsg",
+        "standing_side" to "6ybJI7jsAK4",
+        "seated_side" to "uY3OnQ1nb9I",
+        "banana" to "Zpa0Gwu9HBA",
+        "hip_flexor" to "F55tzqJggAY",
+        "hamstring" to "UzYGpvw1IHg",
+        "figure_four" to "cgK1yy_xjeM",
+        "knees_chest" to "LugNxxfIdvo"
+    )
+
+    val ALL: List<Stretch> = (with(StretchArea.UPPER_BACK) {
         listOf(
             move("cat_cow", "Cat-cow", this, 60, "On hands and knees, slowly round your whole back up, then let it sink while lifting your chest. Move with your breath."),
             move("thread_needle", "Thread the needle", this, 30, "On hands and knees, slide one arm under your body, palm up, until that shoulder rests near the floor. Breathe into your upper back.", perSide = true),
@@ -75,9 +110,11 @@ object Stretches {
             move("figure_four", "Figure-four glute stretch", this, 30, "On your back, cross one ankle over the other knee and draw the bottom leg towards you.", perSide = true),
             move("knees_chest", "Knees to chest", this, 45, "On your back, hug both knees in and rock gently, letting your lower back relax.")
         )
-    }
+    }).withVideos()
 
     fun byId(id: String): Stretch? = ALL.firstOrNull { it.id == id }
+
+    private fun List<Stretch>.withVideos() = map { it.copy(videoId = VIDEO_IDS[it.id].orEmpty()) }
 
     /** Random stretches, none of them in [previous] (so no day repeats the one before): one for each area. */
     fun pickRoutine(previous: Collection<String> = emptyList(), random: Random = Random.Default): List<Stretch> =

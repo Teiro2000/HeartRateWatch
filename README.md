@@ -8,7 +8,7 @@ PulseGuard is an Android app for a simple daily training habit. It has two parts
 
 ### Daily stretches
 - A new routine every day, picked at random from gentle moves for the upper back, chest and shoulders, back, core, sides of the trunk, and hips and legs.
-- A built-in timer for each stretch, with a drawing of the form and steps for how to do it. Two-sided moves are done evenly on both sides.
+- A built-in timer for each stretch, with steps for how to do it and a link to a demo video. Two-sided moves are done evenly on both sides.
 - A daily streak and an optional reminder at a time you choose.
 
 ### Strength workouts
