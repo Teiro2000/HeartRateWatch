@@ -144,6 +144,7 @@ private fun HomeScreen() {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { RetiredData.purge(app) }
         WorkoutRepository(app).ensurePlank()
+        WorkoutRepository(app).applyDataFixes()
         // Re-arm the daily reminder alarm whenever the app opens (it's cleared if the app was force-stopped).
         val config = reminderRepository.current()
         StretchReminder.schedule(app, config)

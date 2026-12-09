@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.UUID
 
 private val Context.workoutDataStore by preferencesDataStore(name = "workouts")
@@ -29,6 +30,36 @@ class WorkoutRepository(private val context: Context) {
         val ACTIVE = stringPreferencesKey("active")
         val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
         val PLANK_ADDED = booleanPreferencesKey("plank_added")
+        val DATA_FIXES = booleanPreferencesKey("data_fixes_2026_12")
+    }
+
+    /**
+     * Once: the clean-ups in [DataFixes] (removed exercises, and curls logged with both arms). A copy of the workout data
+     * is kept first, in "fix-backups" next to the app's other files, and the same fixes run again after a restore of
+     * a backup made before them.
+     */
+    suspend fun applyDataFixes() {
+        if (context.workoutDataStore.data.first()[Keys.DATA_FIXES] == true) return
+        runCatching {
+            val file = File(context.filesDir, "datastore/workouts.preferences_pb")
+            val copy = File(File(context.filesDir, "fix-backups").also { it.mkdirs() }, "workouts-before-fixes.preferences_pb")
+            if (file.exists() && !copy.exists()) file.copyTo(copy)
+        }
+        RecordsRepository(context).removeForExercises(DataFixes::isRemoved)
+        context.workoutDataStore.edit { prefs ->
+            if (prefs[Keys.DATA_FIXES] == true) return@edit
+            val removedIds = prefs[Keys.EXERCISES]?.let(::parseExercises).orEmpty().filter { DataFixes.isRemoved(it.name) }.map { it.id }.toSet()
+            prefs[Keys.EXERCISES]?.let { json -> prefs[Keys.EXERCISES] = exercisesToJson(parseExercises(json).filterNot { it.id in removedIds }) }
+            prefs[Keys.TEMPLATES]?.let { json -> prefs[Keys.TEMPLATES] = templatesToJson(DataFixes.withoutExercises(parseTemplates(json), removedIds)) }
+            prefs[Keys.HISTORY]?.let { json ->
+                val history = DataFixes.withoutExercisesLogged(parseWorkouts(json), removedIds)
+                prefs[Keys.HISTORY] = workoutsToJson(DataFixes.halveBothArmCurls(history))
+            }
+            prefs[Keys.ACTIVE]?.let { json ->
+                prefs[Keys.ACTIVE] = workoutToJson(DataFixes.withoutExercisesLogged(listOf(parseWorkout(JSONObject(json))), removedIds).single()).toString()
+            }
+            prefs[Keys.DATA_FIXES] = true
+        }
     }
 
     /** Once: gives an exercise list saved before planks existed a time-based "Plank" (deleting it later sticks). */
