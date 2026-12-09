@@ -47,31 +47,35 @@ class DataFixesTest {
     }
 
     @Test
-    fun curlsBeforeJune22AreHalvedAndNothingElseIs() {
+    fun curlsUpToAndIncludingJune22AreHalvedAndNothingElseIs() {
         val history = listOf(
             workout("2026-06-21", log("a", "Dumbbell Curl", 60.0, 50.0, null), log("b", "Lat Pulldown", 100.0), hour = 23),
             workout("2026-06-22", log("c", "Dumbbell Curl", 60.0), hour = 0),
+            workout("2026-06-22", log("g", "Dumbbell Curl", 60.0), hour = 23),
+            workout("2026-06-23", log("h", "Dumbbell Curl", 60.0)),
             workout("2026-07-18", log("d", "Dumbbell Curl", 25.0)),
             workout("2025-01-14", log("e", "Dumbbell Curl", 15.0), log("f", "Leg Curl", 40.0))
         )
         val result = DataFixes.halveBothArmCurls(history, utc)
         assertEquals(listOf(30.0, 25.0, null), result[0].exercises[0].sets.map { it.weight })
         assertEquals(listOf(100.0), result[0].exercises[1].sets.map { it.weight })   // another exercise, same day
-        assertEquals(history[1], result[1])                                          // 22 June itself is left alone
-        assertEquals(history[2], result[2])
-        assertEquals(listOf(7.5), result[3].exercises[0].sets.map { it.weight })
-        assertEquals(listOf(40.0), result[3].exercises[1].sets.map { it.weight })    // a leg curl is not a dumbbell curl
+        assertEquals(listOf(30.0), result[1].exercises[0].sets.map { it.weight })    // all of 22 June is halved
+        assertEquals(listOf(30.0), result[2].exercises[0].sets.map { it.weight })
+        assertEquals(history[3], result[3])                                          // 23 June and later are left alone
+        assertEquals(history[4], result[4])
+        assertEquals(listOf(7.5), result[5].exercises[0].sets.map { it.weight })
+        assertEquals(listOf(40.0), result[5].exercises[1].sets.map { it.weight })    // a leg curl is not a dumbbell curl
         // reps and ids are untouched
         assertEquals(history[0].exercises[0].sets.map { it.reps }, result[0].exercises[0].sets.map { it.reps })
         assertEquals(history[0].exercises[0].sets.map { it.id }, result[0].exercises[0].sets.map { it.id })
     }
 
     @Test
-    fun theCutoffIsMidnightInTheGivenZone() {
+    fun theCutoffIsTheEndOfJune22InTheGivenZone() {
         val curl = log("a", "Dumbbell Curl", 40.0)
-        val justBefore = WorkoutLog("w1", at("2026-06-22", 0) - 1, null, "x", listOf(curl))
-        val atMidnight = WorkoutLog("w2", at("2026-06-22", 0), null, "x", listOf(curl))
-        val result = DataFixes.halveBothArmCurls(listOf(justBefore, atMidnight), utc)
+        val lastMoment = WorkoutLog("w1", at("2026-06-23", 0) - 1, null, "x", listOf(curl))
+        val atMidnight = WorkoutLog("w2", at("2026-06-23", 0), null, "x", listOf(curl))
+        val result = DataFixes.halveBothArmCurls(listOf(lastMoment, atMidnight), utc)
         assertEquals(20.0, result[0].exercises[0].sets[0].weight!!, 0.0)
         assertEquals(40.0, result[1].exercises[0].sets[0].weight!!, 0.0)
     }

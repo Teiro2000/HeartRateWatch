@@ -6,7 +6,7 @@ import java.time.ZoneId
 /**
  * One-time clean-ups of the saved workouts (run once by [WorkoutRepository.applyDataFixes]):
  *  - exercises that were removed for good: the exercise itself, its sets in every workout, and its place in templates;
- *  - dumbbell curls logged with both arms before [BOTH_ARMS_BEFORE], which are halved to one arm like the rest.
+ *  - dumbbell curls logged with both arms up to and including [BOTH_ARMS_THROUGH], which are halved to one arm like the rest.
  */
 object DataFixes {
 
@@ -21,8 +21,8 @@ object DataFixes {
 
     private const val CURL = "dumbbell curl"
 
-    /** Dumbbell curls before this day were done with both arms, so their weight was the pair. */
-    val BOTH_ARMS_BEFORE: LocalDate = LocalDate.of(2026, 6, 22)
+    /** Dumbbell curls up to and including this day were done with both arms, so their weight was the pair. */
+    val BOTH_ARMS_THROUGH: LocalDate = LocalDate.of(2026, 6, 22)
 
     fun normalize(name: String): String = name.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
 
@@ -35,9 +35,9 @@ object DataFixes {
     fun withoutExercisesLogged(workouts: List<WorkoutLog>, ids: Set<String>): List<WorkoutLog> =
         workouts.map { w -> w.copy(exercises = w.exercises.filterNot { it.exerciseId in ids || isRemoved(it.exerciseName) }) }
 
-    /** Halves every set weight of "Dumbbell Curl" in workouts that started before [BOTH_ARMS_BEFORE] (midnight in [zone]). */
+    /** Halves every set weight of "Dumbbell Curl" in workouts that started on or before [BOTH_ARMS_THROUGH] (in [zone]). */
     fun halveBothArmCurls(workouts: List<WorkoutLog>, zone: ZoneId = ZoneId.systemDefault()): List<WorkoutLog> {
-        val cutoff = BOTH_ARMS_BEFORE.atStartOfDay(zone).toInstant().toEpochMilli()
+        val cutoff = BOTH_ARMS_THROUGH.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         return workouts.map { w ->
             if (w.startedAtMillis >= cutoff) w
             else w.copy(exercises = w.exercises.map { e ->
