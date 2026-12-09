@@ -181,28 +181,38 @@ internal object StretchPictures {
             }
         ),
         "thread_needle" to picture(
-            "From the front",
+            "From the front, facing you",
             frame("1. Hands and knees") {
                 floor()
-                far(43f, 46f, 38f, 63f)
-                far(57f, 46f, 62f, 63f)
-                trunk(37f, 40f, 63f, 40f)
-                head(50f, 30f, 7f)
-                eyes(47.5f, 30f, 52.5f, 30f)
-                limb(37f, 40f, 35f, 64f)
-                limb(63f, 40f, 65f, 64f)
+                far(41f, 54f, 41f, 66f)
+                far(59f, 54f, 59f, 66f)
+                far(41f, 54f, 59f, 54f)
+                outline(35f, 40f, 40f, 51f, 43f, 54f, 57f, 54f, 60f, 51f, 65f, 40f)
+                limb(35f, 40f, 35f, 66f)
+                limb(65f, 40f, 65f, 66f)
+                trunk(35f, 40f, 65f, 40f)
+                trunk(50f, 40f, 50f, 36f)
+                head(50f, 29f)
+                eyes(47.5f, 28f, 52.5f, 28f)
+                head(35f, 66f, 2.6f)
+                head(65f, 66f, 2.6f)
             },
             frame("2. Slide one arm under") {
                 floor()
-                far(52f, 44f, 47f, 63f)
-                far(62f, 44f, 72f, 63f)
-                trunk(40f, 57f, 63f, 40f)
-                head(29f, 57f, 7f)
-                eyes(27f, 55f, 28f, 60f)
-                limb(63f, 40f, 78f, 50f, 70f, 64f)
-                limb(40f, 57f, 62f, 63f, 90f, 63f)
-                arrow(60f, 55f, 88f, 55f)
-                glow(56f, 45f, 9f, 8f)
+                far(41f, 52f, 41f, 66f)
+                far(59f, 52f, 59f, 66f)
+                far(41f, 52f, 59f, 52f)
+                far(45f, 53f, 62f, 47f)
+                limb(65f, 44f, 65f, 66f)
+                head(65f, 66f, 2.6f)
+                trunk(37f, 59f, 65f, 44f)
+                limb(37f, 59f, 60f, 64.5f, 91f, 64.5f)
+                head(91f, 64.5f, 2.8f)
+                trunk(37f, 59f, 31f, 59f)
+                head(24f, 59.5f)
+                eyes(21.5f, 58.5f, 22f, 62f)
+                arrow(66f, 56f, 86f, 56f)
+                glow(52f, 52f, 9f, 6f)
             }
         ),
         "open_book" to picture(
