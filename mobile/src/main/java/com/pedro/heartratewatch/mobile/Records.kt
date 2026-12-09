@@ -53,6 +53,14 @@ class RecordsRepository(private val context: Context) {
         }
     }
 
+    /** Drops the records of exercises that were removed: each reads "Exercise name: ...". */
+    suspend fun removeForExercises(isRemoved: (String) -> Boolean) {
+        if (eventsFlow.first().none { isRemoved(it.text.substringBefore(":")) }) return
+        context.recordsDataStore.edit { prefs ->
+            prefs[eventsKey] = toJson(parse(prefs[eventsKey]).filterNot { isRemoved(it.text.substringBefore(":")) })
+        }
+    }
+
     /** Hides the banner for everything recorded so far. */
     suspend fun markSeen() {
         val newest = eventsFlow.first().maxOfOrNull { it.timeMillis } ?: return
