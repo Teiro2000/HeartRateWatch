@@ -1,15 +1,17 @@
 package com.pedro.heartratewatch.mobile
 
 /**
- * Squat, bench press and deadlift are logged as the plates alone, without the bar. What's stored
+ * Squat, bench press, incline bench press and deadlift are logged as the plates alone, without the bar. What's stored
  * stays as typed; the bar is added wherever a weight is judged or added up, and shown next to the
  * logged weight.
  */
 const val BAR_LB = 45.0
 
-/** The bar to add to an exercise's logged weights: [BAR_LB] for squat, bench and deadlift, else 0. */
-fun barLb(exerciseName: String): Double =
-    if (StrengthRanks.ownStandard(Exercise("", exerciseName))?.main == true) BAR_LB else 0.0
+/** The bar to add to an exercise's logged weights: [BAR_LB] for squat, bench, incline bench and deadlift, else 0. */
+fun barLb(exerciseName: String): Double {
+    val standard = StrengthRanks.ownStandard(Exercise("", exerciseName))
+    return if (standard?.main == true || standard?.id == "incline_bench") BAR_LB else 0.0
+}
 
 /** The set with the weight actually moved: the logged one plus [barLb]. A blank weight stays blank. */
 fun LoggedSet.withBar(barLb: Double): LoggedSet = if (barLb == 0.0) this else copy(weight = weight?.plus(barLb))

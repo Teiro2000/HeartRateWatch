@@ -22,9 +22,10 @@ class BarWeightTest {
     )
 
     @Test
-    fun onlySquatBenchAndDeadliftLeaveTheBarOut() {
-        listOf("Squat", "Bench Press", "Deadlift", "back squats").forEach { assertEquals(it, BAR_LB, barLb(it), 0.0) }
-        listOf("Incline Bench Press", "Dumbbell Bench Press", "Romanian Deadlift", "Front Squat", "Leg Press", "Dip")
+    fun onlySquatBenchInclineBenchAndDeadliftLeaveTheBarOut() {
+        listOf("Squat", "Bench Press", "Deadlift", "back squats", "Incline Bench Press", "incline barbell bench press")
+            .forEach { assertEquals(it, BAR_LB, barLb(it), 0.0) }
+        listOf("Dumbbell Bench Press", "Incline Dumbbell Press", "Romanian Deadlift", "Front Squat", "Leg Press", "Dip")
             .forEach { assertEquals(it, 0.0, barLb(it), 0.0) }
     }
 

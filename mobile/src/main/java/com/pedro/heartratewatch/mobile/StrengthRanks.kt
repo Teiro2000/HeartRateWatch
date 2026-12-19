@@ -79,7 +79,7 @@ data class Overall(val score: Double?, val missingMainLifts: List<String>) {
  * profile whenever it's shown.
  *
  *  - Each set gets an estimated one-rep max (Epley, counting at most [MAX_REPS] reps), divided by
- *    bodyweight; a timed set is just its seconds. Squat, bench and deadlift have the bar added to
+ *    bodyweight; a timed set is just its seconds. Squat, bench, incline bench and deadlift have the bar added to
  *    the logged weight first (see [barLb]).
  *  - That is scored against the lift's standard: beginner 20, novice 40, intermediate 60,
  *    advanced 80, elite 100, with straight lines between and up to [MAX_SCORE] beyond.
