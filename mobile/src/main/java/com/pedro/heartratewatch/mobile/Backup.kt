@@ -13,9 +13,9 @@ import java.util.zip.ZipOutputStream
 
 /**
  * One file with everything the app keeps on this phone: the saved data of every part of it (workouts,
- * templates and exercises, stretches, bodyweight, settings and personal bests). It's a zip of the
- * app's own data files, so a restore brings back exactly what was saved. Anything else in an older
- * backup (cardio history and routes, XP, food photos) is ignored.
+ * templates and exercises, bodyweight, settings and personal bests). It's a zip of the app's own
+ * data files, so a restore brings back exactly what was saved. Anything else in an older backup
+ * (stretches, cardio history and routes, XP, food photos) is ignored.
  */
 object Backup {
 

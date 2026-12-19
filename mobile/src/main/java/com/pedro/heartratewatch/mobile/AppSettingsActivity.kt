@@ -1,9 +1,6 @@
 package com.pedro.heartratewatch.mobile
 
-import android.Manifest
-import android.app.TimePickerDialog
 import android.os.Bundle
-import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -36,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
 import kotlinx.coroutines.Dispatchers
@@ -47,13 +43,12 @@ import kotlinx.coroutines.launch
 class AppSettingsActivity : ComponentActivity() {
 
     private val themePreferenceRepository by lazy { ThemePreferenceRepository(applicationContext) }
-    private val reminderRepository by lazy { StretchReminderRepository(applicationContext) }
     private val workoutRepository by lazy { WorkoutRepository(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            PipBoyTheme { AppSettingsScreen(themePreferenceRepository, reminderRepository, workoutRepository) }
+            PipBoyTheme { AppSettingsScreen(themePreferenceRepository, workoutRepository) }
         }
     }
 }
@@ -61,26 +56,12 @@ class AppSettingsActivity : ComponentActivity() {
 @Composable
 private fun AppSettingsScreen(
     themePreferenceRepository: ThemePreferenceRepository,
-    reminderRepository: StretchReminderRepository,
     workoutRepository: WorkoutRepository
 ) {
     val scope = rememberCoroutineScope()
     val useLightTheme by themePreferenceRepository.useLightThemeFlow.collectAsStateWithLifecycle(initialValue = false)
     val back = rememberSystemBack()
     val context = LocalContext.current
-    val reminder by reminderRepository.configFlow.collectAsStateWithLifecycle(initialValue = StretchReminderConfig())
-    // Whether notifications are allowed; checked again on return, since it can be changed in Android's settings.
-    var allowed by remember { mutableStateOf(StretchReminder.canNotify(context)) }
-    LifecycleResumeEffect(Unit) {
-        allowed = StretchReminder.canNotify(context)
-        onPauseOrDispose {}
-    }
-    val reminderOn = reminder.enabled && allowed
-    // Turning the reminder on needs the notification permission (Android 13+); it stays off if denied.
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        allowed = granted
-        if (granted) scope.launch { reminderRepository.save(reminder.copy(enabled = true)) }
-    }
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -105,51 +86,6 @@ private fun AppSettingsScreen(
                 )
             }
             HorizontalDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Daily stretch reminder")
-                }
-                Switch(
-                    checked = reminderOn,
-                    onCheckedChange = { on ->
-                        if (on && !StretchReminder.canNotify(context)) {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            scope.launch { reminderRepository.save(reminder.copy(enabled = on)) }
-                        }
-                    }
-                )
-            }
-            // With the reminder on, the time row sits directly under it and the line goes after both.
-            if (!reminderOn) HorizontalDivider()
-            if (reminderOn) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Reminder time")
-                    OutlinedButton(onClick = {
-                        TimePickerDialog(
-                            context,
-                            { _, hour, minute -> scope.launch { reminderRepository.save(reminder.copy(hour = hour, minute = minute)) } },
-                            reminder.hour,
-                            reminder.minute,
-                            DateFormat.is24HourFormat(context)
-                        ).show()
-                    }) {
-                        Text(
-                            java.time.LocalTime.of(reminder.hour, reminder.minute)
-                                .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
-                        )
-                    }
-                }
-                HorizontalDivider()
-            }
             // Workout: the unit weights are shown and entered in.
             val weightUnit by workoutRepository.weightUnitFlow.collectAsStateWithLifecycle(initialValue = WeightUnit.LB)
             Row(
@@ -199,7 +135,7 @@ private fun AppSettingsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Backup")
                     Text(
-                        "All your workouts, stretches and settings in one file.",
+                        "All your workouts and settings in one file.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -218,7 +154,7 @@ private fun AppSettingsScreen(
                     title = { Text("Restore from a backup?") },
                     text = {
                         Text(
-                            "Everything on this phone (workouts, stretches, bodyweight, settings) is replaced by what's in the backup, " +
+                            "Everything on this phone (workouts, bodyweight, settings) is replaced by what's in the backup, " +
                                 "and the app restarts. Back up first if you want to keep what's here."
                         )
                     },

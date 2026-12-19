@@ -22,7 +22,6 @@ class WeeklyRecapTest {
 
     @Test
     fun summarizesOnlyThatWeek() {
-        val stretched = setOf("2026-10-11", "2026-10-12", "2026-10-13", "2026-10-19").map(LocalDate::parse).toSet()
         val lifts = Array(3) { LoggedSet("$it", 100.0, 5) }
         val workouts = listOf(
             workout("2026-10-14", *lifts, LoggedSet("p", seconds = 60)),
@@ -31,14 +30,13 @@ class WeeklyRecapTest {
         val records = listOf(
             RecordEvent(at("2026-10-14"), "Squat: new est. 1RM 250 lb"), RecordEvent(at("2026-10-20"), "later")
         )
-        val week = WeeklyRecap.summarize(stretched, workouts, records, LocalDate.parse("2026-10-12"), zone)
+        val week = WeeklyRecap.summarize(workouts, records, LocalDate.parse("2026-10-12"), zone)
 
-        assertEquals(2, week.stretchDays)
         assertEquals(1, week.workouts)
         assertEquals(4, week.sets)
         assertEquals(1500.0, week.liftedLb, 0.1)
         assertEquals(60, week.holdSeconds)
-        assertEquals(3, week.activeDays)                      // 12th, 13th and 14th
+        assertEquals(1, week.activeDays)                      // only the 14th is in the week
         assertEquals(listOf("Squat: new est. 1RM 250 lb"), week.records.map { it.text })
     }
 }

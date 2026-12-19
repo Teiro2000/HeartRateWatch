@@ -1,14 +1,11 @@
 package com.pedro.heartratewatch.mobile
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,24 +32,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pedro.heartratewatch.mobile.theme.PipBoyTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
-import java.time.LocalDate
 import java.util.Date
 
 /** Back to the main menu from anywhere, clearing the screens stacked above it. */
@@ -64,10 +56,7 @@ fun goToMainMenu(context: Context) {
     )
 }
 
-/**
- * What the app opens to: the streak and strength rank, and the way to today's stretches
- * (StretchActivity) or the gym log (WorkoutActivity).
- */
+/** What the app opens to: the strength rank and the way to the gym log (WorkoutActivity). */
 class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -126,39 +115,19 @@ fun MenuListRow(label: String, icon: ImageVector, onClick: () -> Unit) {
 private fun HomeScreen() {
     val context = LocalContext.current
     val app = context.applicationContext
-    val stretches by remember { StretchRepository(app).stateFlow }.collectAsStateWithLifecycle(initialValue = StretchState())
     val workouts by remember { WorkoutRepository(app).historyFlow }.collectAsStateWithLifecycle(initialValue = emptyList())
-    var today by remember { mutableStateOf(LocalDate.now()) }
-    LifecycleResumeEffect(Unit) {
-        today = LocalDate.now()
-        onPauseOrDispose {}
-    }
-    // The streak is the stretches: a day counts once its whole routine is ticked off.
-    val streak = Stretches.streakDays(stretches.completedDays, today)
     val recordsRepository = remember { RecordsRepository(app) }
     val pendingRecords by recordsRepository.pendingFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val bannerScope = rememberCoroutineScope()
 
-    val reminderRepository = remember { StretchReminderRepository(app) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { RetiredData.purge(app) }
         WorkoutRepository(app).ensurePlank()
         WorkoutRepository(app).applyDataFixes()
-        // Re-arm the daily reminder alarm whenever the app opens (it's cleared if the app was force-stopped).
-        val config = reminderRepository.current()
-        StretchReminder.schedule(app, config)
-        // The reminder is on from the start, so ask (once) to be allowed to show it.
-        if (config.enabled && !StretchReminder.canNotify(app) && reminderRepository.takePermissionAsk()) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
-    LaunchedEffect(today) { StretchRepository(app).ensureToday(today) }
 
     val last = workouts.maxOfOrNull { it.startedAtMillis }
         ?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) } ?: "--"
-    val done = stretches.doneOn(today)
-    val total = stretches.routine.size
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState())
@@ -167,11 +136,7 @@ private fun HomeScreen() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Pulse Guard", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                StatItem("Stretch streak", if (streak > 0) "$streak d" else "--")
-                StatItem("Today's stretches", if (today in stretches.completedDays) "Done" else "$done of $total")
-                StatItem("Last workout", last)
-            }
+            StatItem("Last workout", last)
             if (pendingRecords.isNotEmpty()) {
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -186,13 +151,8 @@ private fun HomeScreen() {
                 }
             }
             OverallSummary(rememberRankData(context)) { context.startActivity(RankActivity.intent(context)) }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                HomeTile("Stretch", Icons.Outlined.SelfImprovement, Modifier.weight(1f)) {
-                    context.startActivity(Intent(context, StretchActivity::class.java))
-                }
-                HomeTile("Workout", Icons.Outlined.FitnessCenter, Modifier.weight(1f)) {
-                    context.startActivity(Intent(context, WorkoutActivity::class.java))
-                }
+            HomeTile("Workout", Icons.Outlined.FitnessCenter, Modifier.fillMaxWidth()) {
+                context.startActivity(Intent(context, WorkoutActivity::class.java))
             }
             OutlinedButton(
                 onClick = { context.startActivity(Intent(context, WeeklyRecapActivity::class.java)) },
@@ -216,7 +176,7 @@ private fun HomeScreen() {
 
 @Composable
 private fun HomeTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedCard(modifier = modifier.aspectRatio(1f).clickable(onClick = onClick)) {
+    OutlinedCard(modifier = modifier.aspectRatio(2f).clickable(onClick = onClick)) {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
