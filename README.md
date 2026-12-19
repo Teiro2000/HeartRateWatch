@@ -15,7 +15,7 @@ PulseGuard is an Android app for a simple daily training habit. It has two parts
 - Log workouts from saved templates (for example "Leg day"), or start an empty workout and add exercises as you go.
 - Record weight and reps for each set, or seconds held for timed exercises such as planks, with a built-in timer.
 - See your notes from the last time you did each exercise, and rate how hard each workout felt.
-- Squat, bench press and deadlift are logged without the bar. The app adds the 45 lb bar for you.
+- Squat, bench press, incline bench press and deadlift are logged without the bar. The app adds the 45 lb bar for you.
 - Get a personal-best alert when you beat your estimated one-rep max, heaviest set or longest hold.
 - Use pounds or kilograms.
 
