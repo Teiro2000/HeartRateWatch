@@ -1,15 +1,10 @@
 # PulseGuard
 
-PulseGuard is an Android app for a simple daily training habit. It has two parts: a short **daily stretch routine**, and a **strength workout log** that ranks your lifts against your bodyweight.
+PulseGuard is an Android app for a **strength workout log** that ranks your lifts against your bodyweight.
 
 > The repository is still named `HeartRateWatch` because the project started as a Wear OS heart-rate app. The watch app, heart-rate alerts, cardio tracking and food tracking have since been removed, so PulseGuard is now a phone-only app.
 
 ## Features
-
-### Daily stretches
-- A new routine every day, picked at random from gentle moves for the upper back, chest and shoulders, back, core, sides of the trunk, and hips and legs.
-- A built-in timer for each stretch, with steps for how to do it and a link to a demo video. Two-sided moves are done evenly on both sides.
-- A daily streak and an optional reminder at a time you choose.
 
 ### Strength workouts
 - Log workouts from saved templates (for example "Leg day"), or start an empty workout and add exercises as you go.
@@ -25,7 +20,7 @@ PulseGuard is an Android app for a simple daily training habit. It has two parts
 - A rank calculator shows what rank any weight and reps (or hold time) would earn, along with the estimated one-rep max.
 
 ### Weekly recap
-- A Monday-to-Sunday summary of active days, stretch days, workouts, sets, total weight lifted, time spent in holds, and new personal bests.
+- A Monday-to-Sunday summary of active days, workouts, sets, total weight lifted, time spent in holds, and new personal bests.
 
 ### Your data
 - Everything stays on the phone. Nothing is sent to a server.

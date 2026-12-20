@@ -35,7 +35,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** A look back at a week of stretches and workouts, with last week beside it for comparison. */
+/** A look back at a week of workouts, with last week beside it for comparison. */
 class WeeklyRecapActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +47,6 @@ class WeeklyRecapActivity : ComponentActivity() {
 private fun WeeklyRecapScreen() {
     val context = LocalContext.current
     val app = context.applicationContext
-    val stretches by remember { StretchRepository(app).stateFlow }.collectAsStateWithLifecycle(initialValue = StretchState())
     val workouts by remember { WorkoutRepository(app).historyFlow }.collectAsStateWithLifecycle(initialValue = emptyList())
     val records by remember { RecordsRepository(app).eventsFlow }.collectAsStateWithLifecycle(initialValue = emptyList())
     val weightUnit by remember { WorkoutRepository(app).weightUnitFlow }.collectAsStateWithLifecycle(initialValue = WeightUnit.LB)
@@ -56,13 +55,8 @@ private fun WeeklyRecapScreen() {
     val thisMonday = remember { WeeklyRecap.mondayOf(LocalDate.now()) }
     var weeksBack by remember { mutableIntStateOf(0) }
     val weekStart = thisMonday.minusWeeks(weeksBack.toLong())
-    val stretched = stretches.completedDays
-    val week = remember(stretched, workouts, records, weekStart) {
-        WeeklyRecap.summarize(stretched, workouts, records, weekStart)
-    }
-    val previous = remember(stretched, workouts, records, weekStart) {
-        WeeklyRecap.summarize(stretched, workouts, records, weekStart.minusWeeks(1))
-    }
+    val week = remember(workouts, records, weekStart) { WeeklyRecap.summarize(workouts, records, weekStart) }
+    val previous = remember(workouts, records, weekStart) { WeeklyRecap.summarize(workouts, records, weekStart.minusWeeks(1)) }
     val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
     Scaffold { innerPadding ->
@@ -106,7 +100,6 @@ private fun WeeklyRecapScreen() {
 
             RecapCard("Overview") {
                 RecapLine("Active days", "${week.activeDays} of 7", deltaInt(week.activeDays, previous.activeDays, ""))
-                RecapLine("Days stretched", "${week.stretchDays} of 7", deltaInt(week.stretchDays, previous.stretchDays, ""))
             }
 
             RecapCard("Workouts") {

@@ -23,7 +23,7 @@ class RetiredDataTest {
             files.make("food_photos/a.jpg"),
             cache.make("label_photos/label.jpg")
         )
-        val kept = listOf("workouts", "records", "profile", "stretches", "stretch_reminder", "theme_preference")
+        val kept = listOf("workouts", "records", "profile", "theme_preference")
             .map { files.make("datastore/$it.preferences_pb") } + cache.make("other.tmp")
 
         RetiredData.deleteFiles(files, cache)
